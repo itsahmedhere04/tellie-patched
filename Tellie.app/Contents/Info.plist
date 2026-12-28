@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>BuildMachineOSBuild</key>
+	<string>25G342</string>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>en</string>
+	<key>CFBundleDisplayName</key>
+	<string>Tellie</string>
+	<key>CFBundleExecutable</key>
+	<string>Tellie</string>
+	<key>CFBundleIconFile</key>
+	<string>Tellie</string>
+	<key>CFBundleIconName</key>
+	<string>Tellie</string>
+	<key>CFBundleIdentifier</key>
+	<string>io.skytech.Tellie</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleName</key>
+	<string>Tellie</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>1.8</string>
+	<key>CFBundleSupportedPlatforms</key>
+	<array>
+		<string>MacOSX</string>
+	</array>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>io.skytech.Tellie.url</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>tellie</string>
+			</array>
+		</dict>
+	</array>
+	<key>CFBundleVersion</key>
+	<string>83</string>
+	<key>DTCompiler</key>
+	<string>com.apple.compilers.llvm.clang.1_0</string>
+	<key>DTPlatformBuild</key>
+	<string>26B118</string>
+	<key>DTPlatformName</key>
+	<string>macosx</string>
+	<key>DTPlatformVersion</key>
+	<string>27.2</string>
+	<key>DTSDKBuild</key>
+	<string>26B118</string>
+	<key>DTSDKName</key>
+	<string>macosx27.2</string>
+	<key>DTXcode</key>
+	<string>2720</string>
+	<key>DTXcodeBuild</key>
+	<string>27B52</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>14.0</string>
+	<key>LSUIElement</key>
+	<true/>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
+	<key>NSAppleEventsUsageDescription</key>
+	<string>Tellie displays content from other apps: in Keynote, your presenter notes are magically shown as you present. When you select a Pages doc, its text is sent to Tellie's notch by opening Pages. Tellie only displays, and never edits nor collects data about you or your documents.</string>
+	<key>NSHumanReadableCopyright</key>
+	<string>Copyright © 2026 Steve Chazin. All rights reserved.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Tellie listens so it can follow your words and scroll your document with you. Your audio never leaves your Mac.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Not with Tellie. It uses your Mac’s on-device recognition only, so your voice stays on your Mac and never goes to Apple. That’s how Tellie follows the words you say.</string>
+	<key>SUAutomaticallyUpdate</key>
+	<false/>
+	<key>SUEnableAutomaticChecks</key>
+	<false/>
+	<key>SUEnableInstallerLauncherService</key>
+	<true/>
+	<key>SUFeedURL</key>
+	<string>https://tellieapp.com/appcast.xml</string>
+	<key>SUPublicEDKey</key>
+	<string>mFCVN0d13vtc0eQpwRObIgUi8h9Oe1q8SzuwKzSgrfM=</string>
+</dict>
+</plist>

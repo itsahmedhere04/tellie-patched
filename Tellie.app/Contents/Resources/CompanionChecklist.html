@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Tellie</title>
+<script>if (self !== top) document.documentElement.classList.add('embed');</script>
+<style>
+  /* ============================================================
+     The checklist that listens: the take's tracked sections rendered as a
+     note-style checklist that checks itself off as you say things.
+     STATE ONLY, like the chin status page: this view never sees the script,
+     so it lives at the same code-free trust tier. The rows are the same
+     sections/done/current/atRisk feed every other view renders; a key-point
+     section (## + key:) is the natural checklist item, credited the moment
+     its phrase is said in any words. Self-contained: nothing fetched from
+     anywhere except /state on this same LAN server.
+     ============================================================ */
+  :root{color-scheme:dark}
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  body{margin:0; background:#000; color:#fff;
+    font-family:ui-rounded,"SF Pro Rounded",-apple-system,system-ui,sans-serif;
+    padding:calc(env(safe-area-inset-top) + 58px) 20px max(20px,env(safe-area-inset-bottom));
+    -webkit-user-select:none; user-select:none; -webkit-text-size-adjust:100%}
+  .num{font-family:ui-monospace,"SF Mono",Menlo,monospace; font-variant-numeric:tabular-nums}
+  .top{display:flex; align-items:baseline; justify-content:space-between; gap:14px; max-width:640px; margin:0 auto}
+  .script{font-size:14px; font-weight:500; color:#8e8e93; overflow:hidden;
+    text-overflow:ellipsis; white-space:nowrap}
+  .clock{font-size:19px; font-weight:600; color:#8e8e93}
+  .clock.low{color:#ff453a}
+  .tally{font-size:15px; color:#8e8e93; max-width:640px; margin:14px auto 0}
+  .warn{margin:18px auto 0; max-width:640px; padding:15px 17px; border-radius:14px; background:#3a1d00;
+    border:1px solid #ff7a0055; color:#ffb066; font-size:19px; font-weight:600; display:none}
+  .warn.on{display:block}
+  ul{list-style:none; padding:0; margin:22px auto 0; max-width:640px}
+  li{display:flex; align-items:flex-start; gap:16px; padding:16px 4px;
+    border-bottom:1px solid #1c1c1e; font-size:clamp(21px,4.8vw,30px); line-height:1.25;
+    border-radius:12px; transition:background .3s ease}
+  li:last-child{border-bottom:0}
+  /* the spotlight belongs to work still owed: a done row stays quiet even
+     when the read line parks on it (Steve caught the first row lit up,
+     white and bold, after a finished take) */
+  li.cur:not(.done){background:#141416}
+  li.risk{background:#1d0d0b}
+  /* the checkbox: a Notes-style circle. Ring while owed (orange = must-cover,
+     grey = key point), green fill + white check once said. Plain sections
+     keep an invisible placeholder so titles align (the chin's rule). */
+  .cb{width:30px; height:30px; border-radius:50%; flex:0 0 auto; position:relative;
+    margin-top:2px; border:2.5px solid transparent; transition:all .35s ease}
+  .cb.must{border-color:#ff7a00}
+  .cb.key{border-color:#5d5a54}
+  .cb.risk{border-color:#ff453a; box-shadow:0 0 0 4px #ff453a33}
+  .cb.done{background:#34d15c; border-color:#34d15c}
+  .cb.done::after{content:''; position:absolute; left:9px; top:4.5px; width:7px; height:13px;
+    border:solid #fff; border-width:0 3px 3px 0; transform:rotate(45deg)}
+  .t{flex:1; min-width:0}
+  .tt{color:#d8d4cc; font-weight:600; transition:color .35s ease}
+  /* what earns the check, for a speaker who only sees this view; gone once said */
+  .say{font-family:ui-monospace,"SF Mono",Menlo,monospace; font-size:clamp(13px,2.6vw,15px);
+    color:#6a675f; font-weight:500; margin-top:4px; line-height:1.4}
+  .say b{color:#8e8a82; font-weight:600}
+  li.plain .tt{color:#6a675f; font-weight:500}
+  li.done .tt{color:#5d5a54; text-decoration:line-through; text-decoration-thickness:2px;
+    text-decoration-color:#34d15c66}
+  li.cur:not(.done) .tt{color:#fff}
+  .hint{max-width:640px; margin:26px auto 0; color:#5d5a54; font-size:13px; line-height:1.6; text-align:center}
+  .links{max-width:640px; margin:18px auto 0; text-align:center}
+  .links a{color:#5d5a54; font-size:14px; text-decoration:none; margin:0 10px}
+  .off{color:#8e8e93; font-size:16px; margin-top:26px; text-align:center}
+  /* Labeled toggle, fixed and centered, byte-identical on all three views so it
+     never shifts when you switch tabs. The name sits under each glyph (a hover
+     tooltip never shows on touch). Steve, 2026-08-30. */
+  .cl-modebar{margin:0}
+  .cl-modes{display:flex; gap:2px; background:#1c1c1f; border-radius:10px; padding:3px;
+    position:fixed; top:calc(env(safe-area-inset-top) + 4px); left:50%; transform:translateX(-50%); z-index:50}
+  .cl-mode{min-width:54px; padding:5px 7px 4px; border-radius:8px;
+    display:flex; flex-direction:column; align-items:center; gap:3px; color:#7d7a73; text-decoration:none}
+  .cl-mode svg{width:17px; height:17px}
+  .cl-name{font-size:10px; font-weight:700; letter-spacing:.01em; line-height:1}
+  .cl-mode.on{background:#2c2c31; color:#fff}
+  /* "Both" (side by side) only exists on a wide screen. Same query as the
+     auto-switch in the script below. */
+  .cl-mode.both{display:none}
+  @media (min-width:760px) and (min-height:560px) and (min-aspect-ratio:9/10){ .cl-mode.both{display:flex} }
+  /* Framed as the left half of /both: the shell owns the toggle and gear. */
+  html.embed .cl-modebar, html.embed .cl-gear, html.embed .cl-menu, html.embed .cl-wordmark{display:none!important}
+  html.embed body{padding-top:14px}
+  /* Gear + menu, matching the other two views (Steve, 2026-08-28): the intro
+     promises "bring this back from the gear", so every view needs one. */
+  .cl-gear{position:fixed; top:calc(env(safe-area-inset-top) + 6px); right:16px; z-index:50;
+    width:34px; height:34px; border-radius:9px; border:0; background:#1c1c1f; color:#c9c5bd;
+    display:flex; align-items:center; justify-content:center; cursor:pointer}
+  .cl-gear:active{background:#2a2a2f}
+  .cl-gear svg{width:18px; height:18px}
+  /* A shade lighter than the page, so the menu's edge reads against the
+     black and it's obvious how to get out of it. Steve, 2026-11-01. */
+  .cl-menu{position:fixed; top:calc(env(safe-area-inset-top) + 46px); right:16px; z-index:60;
+    width:min(280px,82vw); background:#2a2a2e; border:1px solid #3d3d44; border-radius:14px;
+    padding:8px; display:none; box-shadow:0 12px 34px rgba(0,0,0,.55)}
+  .cl-menu.on{display:block}
+  .cl-mi{display:flex; align-items:center; justify-content:space-between; gap:10px; width:100%;
+    font:inherit; font-size:14px; font-weight:600; color:#e6e3dd; background:none; border:0;
+    border-radius:9px; padding:11px 12px; cursor:pointer; text-align:left; text-decoration:none}
+  .cl-mi:active{background:#36363c}
+  .cl-mnote{margin:8px 8px 4px; padding-top:10px; border-top:1px solid #3d3d44;
+    font-size:11.5px; line-height:1.5; color:#8e8a82}
+  .cl-mnote b{color:#c9c5bd}
+  /* The Settings QR code, at the top of the menu, so someone can walk up
+     with a phone and scan it off this screen. Steve, 2026-11-01. */
+  .cl-qr{display:flex; flex-direction:column; align-items:center; text-align:center;
+    padding:14px 10px 12px; margin-bottom:6px; border-bottom:1px solid #3d3d44}
+  .cl-qrcard{width:176px; height:176px; background:#fff; border-radius:12px; padding:9px}
+  .cl-qrcard img{display:block; width:100%; height:100%; image-rendering:pixelated}
+  .cl-qrh{font-size:14px; font-weight:700; color:#eceae6; margin:13px 0 3px}
+  .cl-qrs{font-size:12px; color:#8e8a82; line-height:1.45}
+  .cl-addr{margin-top:9px; font:11.5px ui-monospace,"SF Mono",Menlo,monospace; color:#c9c5bd;
+    background:#1c1c1f; border-radius:6px; padding:4px 8px; -webkit-user-select:text; user-select:text}
+  .cl-wordmark{position:fixed; top:calc(env(safe-area-inset-top) + 9px); left:18px; z-index:50;
+    display:none; font-weight:800; font-size:16px; color:#fff; letter-spacing:-.01em}
+  .cl-wordmark i{font-style:normal; color:#ff7a00}
+  body.rec .cl-wordmark{display:block}
+</style>
+</head>
+<body>
+<div class="cl-wordmark">Tellie<i>.</i></div>
+<button class="cl-gear" id="gear" aria-label="Companion settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 3v2.5M12 18.5V21M4.2 7.2l1.8 1M18 15.8l1.8 1M3 12h2.5M18.5 12H21M4.2 16.8l1.8-1M18 8.2l1.8-1"/></svg></button>
+<div class="cl-menu" id="menu">
+  <div class="cl-qr">
+    <div class="cl-qrcard"><img id="qrimg" alt="Companion QR code"></div>
+    <div class="cl-qrh">Scan with your iPad or iPhone camera</div>
+    <div class="cl-qrs">Same Wi-Fi as this Mac.</div>
+    <div class="cl-addr">__HOST__</div>
+  </div>
+  <button class="cl-mi" id="copylink" type="button">Copy companion link</button>
+  <a class="cl-mi" id="showintro" href="#">Show the intro</a>
+  <p class="cl-mnote"><b>Never leaves your devices.</b> Your Mac stays in charge of the take.</p>
+</div>
+<div class="cl-modebar"><div class="cl-modes" role="tablist" aria-label="View">
+  <a class="cl-mode" id="mode-status" href="#" aria-label="Status"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h3l2.5 7 5-14 2.5 7h5"/></svg><span class="cl-name">Status</span></a>
+  <a class="cl-mode on" id="mode-outline" href="#" aria-label="Checklist" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M3.5 6l1 1 1.6-1.8M3.5 12l1 1 1.6-1.8M3.5 18l1 1 1.6-1.8"/></svg><span class="cl-name">Checklist</span></a>
+  <a class="cl-mode" id="mode-prompter" href="#" aria-label="Prompter"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 11h16M4 16h10"/></svg><span class="cl-name">Prompter</span></a>
+  <a class="cl-mode both" id="mode-both" href="#" aria-label="Both, side by side"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M12 5v14"/></svg><span class="cl-name">Both</span></a>
+</div></div>
+<div class="top"><div class="script" id="script">&nbsp;</div><div class="clock num" id="clock"></div></div>
+<div class="tally num" id="tally"></div>
+<div class="warn" id="warn"></div>
+<ul id="list"></ul>
+<p class="hint">Items check themselves when you say their key phrase, in any words, at any time. Must-cover items check as you cover them.</p>
+<div class="off" id="off"></div>
+<script>
+const k = new URLSearchParams(location.search).get('k') || '';
+// Pair once per session: remember the write token so the Prompter tab re-enters
+// without re-asking for the 3-digit code. Steve, 2026-08-28.
+let W = new URLSearchParams(location.search).get('w') || '';
+try { if (W) sessionStorage.setItem('companionW', W); else W = sessionStorage.getItem('companionW') || ''; } catch(e){}
+document.getElementById('mode-status').href = '/?k=' + encodeURIComponent(k);
+document.getElementById('mode-outline').href = '/checklist?k=' + encodeURIComponent(k);
+document.getElementById('mode-prompter').href = '/prompter?k=' + encodeURIComponent(k) + (W ? '&w=' + encodeURIComponent(W) : '');
+document.getElementById('showintro').href = '/intro?k=' + encodeURIComponent(k);
+// Gear menu + "Copy companion link" (the server injects the LAN URL into
+// __SHARE__ so a phone/iPad can open it; the address bar is hidden in our window).
+var SHARE = "__SHARE__";
+(function(){
+  var gear=document.getElementById('gear'), menu=document.getElementById('menu');
+  gear.addEventListener('click',function(e){
+    e.stopPropagation();
+    // Fresh each open: the code follows the Mac's network name and port.
+    if (!menu.classList.contains('on')) document.getElementById('qrimg').src = '/qr.png?k=' + encodeURIComponent(k) + '&t=' + Date.now();
+    menu.classList.toggle('on');
+  });
+  document.addEventListener('click',function(e){ if(!menu.contains(e.target) && !gear.contains(e.target)) menu.classList.remove('on'); });
+  var btn=document.getElementById('copylink');
+  function flash(t){ btn.textContent=t; setTimeout(function(){ btn.textContent='Copy companion link'; },1600); }
+  function legacy(url){
+    try{ var ta=document.createElement('textarea'); ta.value=url; ta.style.position='fixed'; ta.style.opacity='0';
+      document.body.appendChild(ta); ta.select(); var ok=document.execCommand('copy'); document.body.removeChild(ta);
+      if(ok){ flash('Copied'); return; } }catch(e){}
+    window.prompt('Copy this companion link:', url);
+  }
+  btn.addEventListener('click',function(){
+    var url = SHARE || location.href;
+    if (navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(url).then(function(){ flash('Copied'); }).catch(function(){ legacy(url); });
+    } else legacy(url);
+  });
+})();
+// Side by side: on a wide screen (an unfolded phone, an iPad held sideways,
+// a stretched window) Companion opens Both, Status or Checklist beside the
+// Prompter. Picking one view on a wide screen sticks until you pick Both
+// again. Steve, 2026-11-01.
+(function(){
+  if (self !== top) return;
+  var wide = matchMedia('(min-width:760px) and (min-height:560px) and (min-aspect-ratio:9/10)');
+  var both = document.getElementById('mode-both');
+  function pref(v){ try{ if(v) localStorage.setItem('companionWide', v); return localStorage.getItem('companionWide'); }catch(e){ return null; } }
+  both.href = '/both?k=' + encodeURIComponent(k) + '&left=checklist';
+  both.addEventListener('click', function(){ pref('both'); });
+  ['mode-status','mode-outline','mode-prompter'].forEach(function(id){
+    document.getElementById(id).addEventListener('click', function(){ if (wide.matches) pref('single'); });
+  });
+  // resize too: not every browser fires the query's change event on a fold
+  var going = false;
+  function check(){ if (!going && wide.matches && pref() !== 'single'){ going = true; location.replace(both.href); } }
+  check(); wide.addEventListener('change', check); addEventListener('resize', check);
+})();
+const mmss = s => s==null ? '' : Math.floor(Math.max(0,s)/60) + ':' + String(Math.floor(Math.max(0,s)%60)).padStart(2,'0');
+
+/* keep the screen awake while the list is listening */
+let wakeLock=null;
+function wake(){ if('wakeLock' in navigator) navigator.wakeLock.request('screen')
+  .then(wl=>{wakeLock=wl; wl.addEventListener('release',()=>{wakeLock=null;});}).catch(()=>{}); }
+wake();
+document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible'&&!wakeLock) wake(); });
+document.addEventListener('pointerdown',function once(){ if(!wakeLock) wake(); document.removeEventListener('pointerdown',once); });
+
+async function tick(){
+  try{
+    const r = await fetch('/state?k=' + encodeURIComponent(k), {cache:'no-store'});
+    if(!r.ok) throw 0;
+    const d = await r.json();
+    document.body.classList.toggle('rec', !!d.recordable);
+    document.getElementById('script').textContent = d.script || '';
+    const clock = document.getElementById('clock');
+    clock.textContent = d.timeLeft!=null ? mmss(d.timeLeft) + ' left' : '';
+    clock.classList.toggle('low', !!d.isSlot && d.timeLeft!=null && d.timeLeft<30);
+    const mc = d.mustCover||{};
+    document.getElementById('tally').textContent =
+      (mc.of ? mc.done + ' of ' + mc.of + ' said' : '') +
+      (d.listening ? '   ·   listening' : d.playing ? '   ·   playing' : '');
+    const w = document.getElementById('warn');
+    if((d.atRiskTitles||[]).length){ w.style.display='block'; w.textContent='Still owed: ' + d.atRiskTitles.join(', '); }
+    else w.style.display='none';
+    const ul = document.getElementById('list');
+    ul.innerHTML = '';
+    for(const s of (d.sections||[])){
+      const tracked = !!s.mustCover || !!s.keyPoint;
+      const li = document.createElement('li');
+      li.className = (s.current?'cur ':'') + (tracked?'':'plain ') +
+        (tracked&&s.done?'done ':'') + (s.mustCover&&s.atRisk&&!s.done?'risk':'');
+      const cb = document.createElement('span');
+      cb.className = 'cb' + (tracked ? (s.done?' done':(s.mustCover?(s.atRisk?' must risk':' must'):' key')) : '');
+      const t = document.createElement('span'); t.className='t';
+      const tt = document.createElement('div'); tt.className='tt'; tt.textContent = s.title;
+      t.append(tt);
+      const norm = x => String(x||'').toLowerCase().replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
+      if (tracked && !s.done && s.phrase && norm(s.phrase)!==norm(s.title)){
+        const say = document.createElement('div'); say.className='say';
+        say.append('say \u00b7 ');
+        const b = document.createElement('b'); b.textContent = s.phrase; say.append(b);
+        t.append(say);
+      }
+      li.append(cb,t); ul.append(li);
+    }
+    document.getElementById('off').textContent = '';
+  }catch(e){ document.getElementById('off').textContent = 'Lost Tellie. Is it still running?'; }
+}
+tick(); setInterval(tick, 500);
+</script>
+</body>
+</html>

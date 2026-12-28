@@ -1,0 +1,1075 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Tellie · Take briefing</title>
+<style>
+  /* Take briefing (redesign 2026-12-10, mockups/take-coach-redesign). Rendered from the JSON Tellie injects at save time.
+     Order: the score and the one thing, what got better, where to practice,
+     By Heart, then every number behind one disclosure. */
+  :root{
+    --bg:#fbf8f3; --card:#ffffff; --sunk:#f6f2ea;
+    --ink:#1d1d1f; --muted:#55555b; --faint:#8a867e; --line:#ebe5d9;
+    --accent:#d96400; --accent-bright:#ff7a00; --accent-soft:rgba(255,122,0,.09); --accent-line:rgba(217,100,0,.22);
+    --good:#2f9a58; --good-ink:#23743f; --good-soft:#e8f4ec; --good-cell:#7cc497;
+    --hint:#e9a23b; --hint-soft:#fcf0dc; --hint-strong:#f7d9a6;
+    --own:#e4ded2; --own-ink:#9a9488;
+    --ring-track:#efe9de; --on-accent:#ffffff; --auto:#7a5af0; --auto-soft:rgba(122,90,240,.10);
+    --shadow:0 1px 2px rgba(60,45,20,.04), 0 12px 36px rgba(60,45,20,.07);
+    --sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    --round:ui-rounded,"SF Pro Rounded",-apple-system,BlinkMacSystemFont,sans-serif;
+    --serif:ui-serif,"New York",Georgia,serif;
+    --mono:ui-monospace,"SF Mono",Menlo,monospace;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#141413; --card:#1d1d1c; --sunk:#252523;
+      --ink:#f2f0ec; --muted:#b9b5ad; --faint:#8b877f; --line:#33322f;
+      --accent:#ff9a3d; --accent-bright:#ff8a1f; --accent-soft:rgba(255,138,31,.12); --accent-line:rgba(255,138,31,.30);
+      --good:#4cc07a; --good-ink:#7fd9a1; --good-soft:rgba(76,192,122,.14); --good-cell:#3f9d63;
+      --hint:#e0a14a; --hint-soft:rgba(224,161,74,.16); --hint-strong:rgba(224,161,74,.34);
+      --own:#3a3936; --own-ink:#8b877f;
+      --ring-track:#2e2d2a; --on-accent:#1a1205; --auto:#a891ff; --auto-soft:rgba(168,145,255,.16);
+      --shadow:0 1px 2px rgba(0,0,0,.3), 0 12px 36px rgba(0,0,0,.35);
+    }
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{margin:0; background:var(--bg); color:var(--ink); font:18px/1.55 var(--sans); -webkit-font-smoothing:antialiased; padding:36px 20px 72px}
+  a{color:inherit}
+  .page{max-width:920px; margin:0 auto}
+  .num{font-family:var(--round); font-variant-numeric:tabular-nums}
+  .eyebrow{font-size:12.5px; font-weight:700; letter-spacing:.09em; text-transform:uppercase; color:var(--faint); margin:0 0 10px}
+
+  /* masthead */
+  .mast{display:flex; align-items:center; gap:14px; margin-bottom:28px}
+  .brand{font-weight:800; font-size:20px; letter-spacing:-.02em}
+  .brand i{font-style:normal; color:var(--accent-bright)}
+  .meta{color:var(--faint); font-size:15px}
+  .meta b{color:var(--ink); font-weight:650}
+  .nav{margin-left:auto; display:flex; gap:8px}
+  .nav a,.nav span{display:grid; place-items:center; width:34px; height:34px; border-radius:50%; border:1px solid var(--line); text-decoration:none; font-size:17px; font-weight:700; color:var(--accent); background:var(--card)}
+  .nav span{color:var(--line); background:transparent}
+
+  /* hero */
+  .hero{display:grid; grid-template-columns:auto 1fr; gap:36px; align-items:center; padding:8px 0 30px}
+  .ring{position:relative; width:168px; height:168px}
+  .ring svg{display:block}
+  .ring .trk{stroke:var(--ring-track)} .ring .val{stroke:var(--good)}
+  .ring .in{position:absolute; inset:0; display:grid; place-content:center; text-align:center}
+  .ring .score{font-family:var(--round); font-weight:800; font-size:58px; line-height:1; letter-spacing:-.02em}
+  .ring .lab{font-size:11px; font-weight:700; letter-spacing:.09em; text-transform:uppercase; color:var(--faint); margin-top:6px}
+  .trend{display:flex; align-items:center; justify-content:center; gap:8px; margin-top:12px; font-size:13px; color:var(--faint)}
+  .trend b{color:var(--good-ink); font-family:var(--round); font-weight:750}
+  .spark{display:block}
+  .spark .ln{stroke:var(--good); fill:none; stroke-width:2; stroke-linecap:round; stroke-linejoin:round}
+  .spark .dt{fill:var(--card); stroke:var(--good); stroke-width:2}
+  .spark .now{fill:var(--good)}
+  h1{font-size:46px; line-height:1.06; letter-spacing:-.03em; font-weight:800; margin:0 0 12px; text-wrap:balance}
+  .lede{font-size:20px; line-height:1.5; color:var(--muted); margin:0; max-width:34em; text-wrap:pretty}
+  .lede b{color:var(--ink); font-weight:650}
+
+  /* the one thing */
+  .next{display:flex; align-items:center; gap:20px; flex-wrap:wrap; background:var(--accent-soft); border:1px solid var(--accent-line); border-radius:18px; padding:20px 24px; margin-bottom:44px}
+  .next .k{font-size:12.5px; font-weight:800; letter-spacing:.09em; text-transform:uppercase; color:var(--accent); margin-bottom:2px}
+  .next .t{font-size:22px; font-weight:700; letter-spacing:-.015em; line-height:1.3}
+  .next .body{flex:1 1 320px}
+  .btn{display:inline-flex; align-items:center; gap:8px; font:inherit; font-size:15px; font-weight:650; color:var(--on-accent); background:var(--accent); border:0; border-radius:999px; padding:10px 18px; text-decoration:none; white-space:nowrap; cursor:pointer}
+  .btn.soft{background:var(--accent-soft); color:var(--accent)}
+  .btn svg{width:12px; height:12px}
+
+  section{margin-bottom:48px}
+  h2{font-size:30px; line-height:1.15; letter-spacing:-.022em; font-weight:800; margin:0 0 8px; text-wrap:balance}
+  .sub{font-size:18px; color:var(--muted); margin:0 0 20px; max-width:40em}
+
+  /* three lenses */
+  .lenses{display:grid; grid-template-columns:repeat(3,1fr); gap:14px}
+  .lens{background:var(--card); border:1px solid var(--line); border-radius:18px; padding:18px 20px 18px; box-shadow:var(--shadow)}
+  .lens .k{font-size:12.5px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--faint)}
+  .lens .v{font-family:var(--round); font-size:36px; font-weight:800; letter-spacing:-.02em; line-height:1.1; margin-top:6px}
+  .lens .v small{font-size:17px; font-weight:700; color:var(--faint); letter-spacing:0; margin-left:4px}
+  .lens .d{font-size:15px; color:var(--muted); margin-top:6px; line-height:1.45}
+  .lens .d .up{color:var(--good-ink); font-weight:650}
+  .ticks{display:flex; gap:5px; margin-top:12px}
+  .ticks i{flex:1; height:8px; border-radius:4px; background:var(--good)}
+
+  /* wins */
+  .wins{margin-top:14px; background:var(--card); border:1px solid var(--line); border-radius:18px; box-shadow:var(--shadow)}
+  .win{display:flex; gap:14px; align-items:flex-start; padding:16px 20px; border-top:1px solid var(--line)}
+  .win:first-child{border-top:0}
+  .chk{flex:none; width:26px; height:26px; border-radius:50%; display:grid; place-items:center; background:var(--good-soft); color:var(--good-ink); font-weight:800; font-size:14px; margin-top:1px}
+  .win .t{font-weight:650; font-size:17px}
+  .win .s{color:var(--muted); font-size:15.5px; margin-top:2px}
+  .win q{font-family:var(--serif); font-style:italic; quotes:"\201C" "\201D"}
+
+  /* where to practice: the focus section */
+  .focus{background:var(--card); border:1px solid var(--line); border-radius:20px; box-shadow:var(--shadow); overflow:hidden}
+  .focus-head{display:flex; align-items:baseline; gap:12px; flex-wrap:wrap; padding:20px 24px 0}
+  .focus-head .nm{font-size:20px; font-weight:750; letter-spacing:-.01em}
+  .focus-head .pct{margin-left:auto; font-family:var(--round); font-weight:800; font-size:20px}
+  .focus-head .pct small{font-family:var(--sans); font-weight:500; font-size:14px; color:var(--faint); margin-left:4px}
+  .script{font-family:var(--serif); font-size:20px; line-height:1.85; padding:14px 24px 20px; margin:0; color:var(--ink)}
+  .script .y{text-decoration:underline; text-decoration-color:var(--good-cell); text-decoration-thickness:2px; text-underline-offset:5px}
+  .script .h{background:var(--hint-strong); border-radius:4px; box-shadow:0 0 0 2px var(--hint-strong)}
+  .script .r{color:var(--own-ink)}
+  .pin{display:inline-flex; align-items:center; justify-content:center; font-family:var(--sans); font-size:11.5px; font-weight:800; color:var(--on-accent); background:var(--accent); border-radius:999px; min-width:20px; height:20px; padding:0 6px; vertical-align:3px; margin:0 3px}
+  .moments{border-top:1px solid var(--line)}
+  .moment{display:grid; grid-template-columns:auto 1fr auto; gap:14px; align-items:center; padding:16px 24px; border-top:1px solid var(--line)}
+  .moment:first-child{border-top:0}
+  .moment .pin{margin:0; vertical-align:0}
+  .moment .t{font-weight:650; font-size:16.5px}
+  .moment .s{color:var(--muted); font-size:15px; margin-top:1px}
+  .moment.quiet .pin{background:var(--own-ink)}
+
+  /* By Heart */
+  .magic-top{display:grid; grid-template-columns:1fr auto; gap:24px; align-items:end; margin-bottom:22px}
+  .big{font-family:var(--round); font-size:64px; font-weight:800; letter-spacing:-.03em; line-height:1}
+  .big small{font-family:var(--sans); font-size:17px; font-weight:500; color:var(--muted); letter-spacing:0; margin-left:8px}
+  .ladder{display:flex; align-items:center; gap:0; font-size:13px; font-weight:700; letter-spacing:.05em; text-transform:uppercase}
+  .rung{padding:8px 14px; border-radius:999px; color:var(--faint); white-space:nowrap}
+  .rung.was{color:var(--muted)}
+  .rung.now{background:var(--good-soft); color:var(--good-ink); box-shadow:inset 0 0 0 1.5px var(--good)}
+  .ladder .bar{width:22px; height:2px; background:var(--line)}
+  .ladder .bar.on{background:var(--good)}
+  .ladder-note{font-size:14px; color:var(--faint); margin-top:8px; text-align:right}
+  .ribbon{background:var(--card); border:1px solid var(--line); border-radius:20px; box-shadow:var(--shadow); padding:8px 24px}
+  .rrow{padding:14px 0; border-top:1px solid var(--line)}
+  .rrow:first-child{border-top:0}
+  .rrow .hd{display:flex; align-items:baseline; gap:10px; margin-bottom:8px}
+  .rrow .nm{font-weight:650; font-size:16.5px; min-width:0}
+  .rrow .p{margin-left:auto; font-family:var(--round); font-weight:800; font-size:17px}
+  .rrow .p.na{font-family:var(--sans); font-weight:500; font-size:14px; color:var(--faint); white-space:nowrap}
+  .rrow .heart{font-size:12px; font-weight:750; letter-spacing:.06em; text-transform:uppercase; color:var(--good-ink); background:var(--good-soft); padding:2px 9px; border-radius:999px; white-space:nowrap}
+  .cells{display:flex; flex-wrap:wrap; gap:2px}
+  .cells i{width:7px; height:16px; border-radius:2px; background:var(--good-cell)}
+  .cells i.h{background:var(--hint)}
+  .cells i.r{background:var(--own)}
+  .keys{display:flex; gap:20px; flex-wrap:wrap; font-size:14px; color:var(--muted); margin:14px 0 0}
+  .keys span{display:inline-flex; align-items:center; gap:7px}
+  .keys i{width:7px; height:14px; border-radius:2px; display:inline-block}
+  .fine{font-size:14px; color:var(--faint); margin:10px 0 0}
+
+  /* disclosures */
+  details{border-top:1px solid var(--line)}
+  details:last-of-type{border-bottom:1px solid var(--line)}
+  summary{list-style:none; cursor:pointer; display:flex; align-items:center; gap:10px; padding:16px 2px; font-weight:650; font-size:17px}
+  summary::-webkit-details-marker{display:none}
+  summary .hint{color:var(--faint); font-weight:500; font-size:15px}
+  summary::after{content:""; margin-left:auto; width:9px; height:9px; border-right:2px solid var(--faint); border-bottom:2px solid var(--faint); transform:rotate(-45deg); transition:transform .2s}  /* Mac disclosure: right when closed, down when open */
+  details[open] summary::after{transform:rotate(45deg) translateY(-3px)}
+  .dbody{padding:0 2px 22px}
+  .inline-more{margin-top:14px; border:0}
+  .inline-more summary{padding:6px 0; font-size:15.5px; color:var(--accent)}
+  .inline-more summary::after{border-color:var(--accent)}
+  .talk{font-family:var(--serif); font-size:18px; line-height:1.85; background:var(--sunk); border-radius:14px; padding:18px 22px}
+  .talk h5{font-family:var(--sans); font-size:12.5px; font-weight:750; letter-spacing:.08em; text-transform:uppercase; color:var(--faint); margin:16px 0 2px}
+  .talk h5:first-child{margin-top:0}
+  .talk .y{text-decoration:underline; text-decoration-color:var(--good-cell); text-decoration-thickness:2px; text-underline-offset:5px}
+  .talk .h{background:var(--hint-strong); border-radius:4px; box-shadow:0 0 0 2px var(--hint-strong)}
+  .talk .r{color:var(--own-ink)}
+
+  .grid{display:grid; grid-template-columns:repeat(3,1fr); gap:10px}
+  .tile{background:var(--sunk); border-radius:14px; padding:12px 14px}
+  .tile .k{font-size:12px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--faint)}
+  .tile .v{font-family:var(--round); font-size:24px; font-weight:800; margin-top:2px}
+  .tile .d{font-size:13.5px; color:var(--faint)}
+  .tile .d.up{color:var(--good-ink); font-weight:650}
+  .h3{font-size:13px; font-weight:750; letter-spacing:.08em; text-transform:uppercase; color:var(--faint); margin:22px 0 8px}
+  .h3:first-child{margin-top:0}
+  .list{border-top:1px solid var(--line)}
+  .li{display:grid; grid-template-columns:56px 1fr auto; gap:12px; align-items:baseline; padding:9px 0; border-bottom:1px solid var(--line); font-size:15.5px}
+  .li .tm{font-family:var(--round); color:var(--faint); font-variant-numeric:tabular-nums}
+  .li .x{color:var(--faint); font-size:14px; text-align:right}
+  .li .ok{color:var(--good-ink); font-weight:800}
+  .journey{display:flex; gap:10px; flex-wrap:wrap}
+  .jt{flex:1 1 140px; text-decoration:none; background:var(--sunk); border-radius:14px; padding:12px 14px}
+  .jt .v{font-family:var(--round); font-size:26px; font-weight:800}
+  .jt .c{font-size:14px; color:var(--faint)}
+  a.jt:hover{box-shadow:inset 0 0 0 1.5px var(--accent-line)}
+  .jt.now{background:var(--good-soft)} .jt.now .v{color:var(--good-ink)}
+
+  .foot{display:flex; align-items:center; gap:14px; flex-wrap:wrap; margin-top:30px; font-size:14.5px; color:var(--faint)}
+  .foot .lock{display:inline-flex; align-items:center; gap:8px}
+  .foot a{margin-left:auto; font-weight:650; color:var(--accent); text-decoration:none}
+
+  /* Blocks used by regular takes. Kept in both pages so the two share one stylesheet. */
+  .gain{flex:none; text-align:right}
+  .gain .v{font-family:var(--round); font-size:38px; font-weight:800; letter-spacing:-.02em; color:var(--accent); line-height:1}
+  .gain .c{font-size:13.5px; color:var(--muted); margin-top:4px}
+  .secmap{background:var(--card); border:1px solid var(--line); border-radius:20px; box-shadow:var(--shadow); padding:6px 24px}
+  .sec{display:grid; grid-template-columns:26px 1fr auto; gap:8px 14px; align-items:center; padding:15px 0; border-top:1px solid var(--line)}
+  .sec:first-child{border-top:0}
+  .sec .chk{margin-top:0}
+  .sec .hd{display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; min-width:0}
+  .sec .nm{font-weight:650; font-size:16.5px}
+  .sec .kp{font-size:14.5px; color:var(--muted)}
+  .sec .kp q{font-family:var(--serif); font-style:italic; quotes:"\201C" "\201D"}
+  .sec .p{font-family:var(--round); font-weight:800; font-size:17px; text-align:right; white-space:nowrap}
+  .sec .p small{font-family:var(--sans); font-weight:500; font-size:13px; color:var(--faint); margin-left:3px}
+  .sec .meter,.sec .note{grid-column:2 / 4}
+  .meter{display:flex; height:10px; border-radius:5px; overflow:hidden; background:var(--own)}
+  .meter .as{background:var(--good-cell)}
+  .meter .sc{background:repeating-linear-gradient(135deg,var(--own) 0 4px,var(--sunk) 4px 8px)}
+  .sec .note{font-size:14.5px; color:var(--muted); margin-top:-2px}
+  .tag{font-size:12px; font-weight:750; letter-spacing:.06em; text-transform:uppercase; padding:2px 9px; border-radius:999px; white-space:nowrap; color:var(--good-ink); background:var(--good-soft)}
+  .keys .hatch{background:repeating-linear-gradient(135deg,var(--own) 0 3px,var(--sunk) 3px 6px)}
+
+
+  /* engineering additions to the mockup's system */
+  .chk.no{background:var(--hint-soft); color:var(--hint)}
+  .ticks i.off{background:var(--own)}
+  .pin.quiet{background:var(--own-ink)}
+  .focus.also{margin-top:14px}
+  .focus.also .focus-head{font-size:13px; font-weight:750; letter-spacing:.08em; text-transform:uppercase; color:var(--faint); padding-bottom:4px}
+  .bigline{font-size:18px; color:var(--muted); max-width:30em}
+  .codetok{font-family:var(--mono); font-size:.9em; font-weight:600; background:var(--sunk); border:1px solid var(--line); border-radius:6px; padding:1px 7px; white-space:nowrap}
+  .howlink{display:inline-block; margin-top:6px; font-size:14px; font-weight:650; color:var(--accent); text-decoration:none}
+  .howlink:hover{text-decoration:underline}
+
+
+  /* each By Heart row opens to its own words (2026-12-10) */
+  .rrow .hd{width:100%; font:inherit; color:inherit; background:none; border:0; padding:0; text-align:left; cursor:pointer}
+  .rrow .chev{flex:none; width:9px; height:9px; margin-left:12px; border-right:2px solid var(--faint); border-bottom:2px solid var(--faint); transform:rotate(-45deg); transition:transform .2s}
+  .rrow.open .chev{transform:rotate(45deg) translateY(-3px)}
+  .rrow .hd:hover .nm{color:var(--accent)}
+  .cells i{cursor:pointer}
+  .cells i.y{background:var(--good-cell)}
+  .cells i.lit{outline:2px solid var(--ink); outline-offset:1px}
+  .rwords{font-family:var(--serif); font-size:18px; line-height:1.85; margin-top:12px; padding:14px 18px; background:var(--sunk); border-radius:12px}
+  .rwords .y{text-decoration:underline; text-decoration-color:var(--good-cell); text-decoration-thickness:2px; text-underline-offset:5px}
+  .rwords .h{background:var(--hint-strong); border-radius:4px; box-shadow:0 0 0 2px var(--hint-strong)}
+  .rwords .r{color:var(--own-ink)}
+  .rwords span.lit{background:var(--accent-soft); box-shadow:0 0 0 2px var(--accent-line); border-radius:4px}
+
+
+  /* the take, start to finish (timeline, designer round 3) */
+  .tl{background:var(--card); border:1px solid var(--line); border-radius:20px; box-shadow:var(--shadow); padding:18px 24px 10px}
+  .tl-rows{position:relative}
+  .tl-grid{position:absolute; inset:0; pointer-events:none}
+  .tl-grid i{position:absolute; top:0; bottom:0; width:1px; background:var(--line); opacity:.7}
+  .tl-row{position:relative; padding:2px 0 12px}
+  .tl-track{position:relative; height:22px}
+  .tl-bar{position:absolute; top:5px; height:12px; border-radius:6px; overflow:hidden; display:flex; min-width:5px; background:var(--own)}
+  .tl-bar .as{background:var(--good-cell)}
+  .tl-bar .sc,.keys .hatch{background:repeating-linear-gradient(135deg,var(--own) 0 3px,var(--sunk) 3px 6px)}
+  .tl-bar.over{background:repeating-linear-gradient(135deg,var(--hint-strong) 0 4px,var(--hint-soft) 4px 8px)}
+  .tl-lab{font-size:14px; line-height:1.45; color:var(--muted); margin-top:2px; padding-left:var(--pl,0); padding-right:var(--pr,0)}
+  .tl-lab.end{text-align:right}
+  .tl-lab b{color:var(--ink); font-weight:650}
+  .tl-lab .ok{color:var(--good-ink); font-weight:800}
+  .tl-lab q{font-family:var(--serif); font-style:italic; quotes:"\201C" "\201D"}
+  .tl-lab .sep{color:var(--faint); margin:0 2px}
+  .tl-lab .it{white-space:nowrap}
+  .tl-axis{position:relative; height:26px; border-top:1px solid var(--line)}
+  .tl-axis span{position:absolute; top:6px; transform:translateX(-50%); font-family:var(--round); font-size:12.5px; color:var(--faint); font-variant-numeric:tabular-nums}
+  .tl-axis span:first-child{transform:none}
+  .tl-axis span:last-child{transform:translateX(-100%)}
+  .ear-pin{position:absolute; top:0; transform:translateX(-50%); width:22px; height:22px; border-radius:50%; display:grid; place-items:center; z-index:1; box-shadow:0 0 0 2px var(--card)}
+  .ear-pin svg{width:13px; height:13px; display:block}
+  .ear-pin.glow{background:var(--auto-soft); color:var(--auto); border:1.5px dashed var(--auto)}
+  .ear-pin.spoken{background:var(--auto); color:#fff}
+  .ear-pin.asked{background:var(--accent); color:var(--on-accent)}
+  .keys .ear-pin{position:static; transform:none; width:20px; height:20px; box-shadow:none}
+  .keys .ear-pin svg{width:12px; height:12px}
+  .ear-pin .ear-sf{display:block; width:13px; height:13px; background-color:currentColor; -webkit-mask:var(--ear-img) center/contain no-repeat; mask:var(--ear-img) center/contain no-repeat}
+  .keys .ear-pin .ear-sf{width:12px; height:12px}
+
+  @media (max-width:760px){
+    .tl{padding:14px 14px 8px}
+    .tl-lab,.tl-lab.end{font-size:13px; padding:0; text-align:left}
+    body{padding:22px 16px 56px; font-size:17px}
+    .mast{flex-wrap:wrap; margin-bottom:18px}
+    .meta{order:3; flex-basis:100%}
+    .hero{grid-template-columns:1fr; justify-items:start; gap:20px; padding-bottom:22px}
+    .ringwrap{display:flex; align-items:center; gap:18px}
+    .ring{width:120px; height:120px}
+    .ring svg{width:120px; height:120px}
+    .ring .score{font-size:42px}
+    .ring .lab{font-size:9.5px}
+    .trend{flex-direction:column; align-items:flex-start; margin-top:0}
+    h1{font-size:34px}
+    .lede{font-size:18px}
+    .next{padding:18px; margin-bottom:34px}
+    .next .t{font-size:19px}
+    h2{font-size:25px}
+    .sub{font-size:17px}
+    .lenses{grid-template-columns:1fr}
+    .lens .v{font-size:30px}
+    .script{font-size:18px; padding:12px 18px 16px}
+    .focus-head{padding:16px 18px 0}
+    .moment{grid-template-columns:auto 1fr; padding:14px 18px}
+    .moment .btn{grid-column:2; justify-self:start}
+    .magic-top{grid-template-columns:1fr; gap:14px}
+    .ladder-note{text-align:left}
+    .big{font-size:50px}
+    .ribbon{padding:6px 16px}
+    .cells i{width:6px; height:14px}
+    .grid{grid-template-columns:1fr 1fr}
+    .li{grid-template-columns:48px 1fr}
+    .li .x{grid-column:2; text-align:left}
+    .gain{text-align:left}
+    .secmap{padding:6px 16px}
+    .sec{grid-template-columns:26px 1fr; }
+    .sec .p,.sec .tag{grid-column:2; justify-self:start; text-align:left}
+    .sec .meter,.sec .note{grid-column:2}
+  }
+</style>
+</head>
+<body>
+<main class="page" id="page"></main>
+<script>
+(function(){
+'use strict';
+/* The take briefing (redesign 2026-12-10, mockups/take-coach-redesign).
+   One renderer for every take: the score and the one thing, this take, where
+   to practice, then By Heart (rehearsal takes) or section by section
+   (regular takes), then every number behind disclosures. Copy rules: no
+   em-dashes, never "verdict" on the page, reassure and promise, never scold. */
+var P = /*__TAKE__*/null;
+var root = document.getElementById('page');
+if (!P){ root.textContent = 'No take data.'; return; }
+var t = P.take, prev = P.prev || null, journey = P.journey || [], run = P.rehearsalRun || [];
+/* Steps renamed 2026-12-16 (By Heart): takes saved earlier say Script / Memory. */
+function stepName(s){ return s === 'Script' ? 'Full Script' : s === 'Memory' ? 'By Memory' : s; }
+function stepLine(s){ return String(s || '').replace(/(^|: )Script$/, '$1Full Script').replace(/(^|: )Memory$/, '$1By Memory'); }
+run.forEach(function(s){ s.rung = stepName(s.rung); });
+if (t.rehearsal){ t.rehearsal.rung = stepName(t.rehearsal.rung); if (t.rehearsal.steps) t.rehearsal.steps = t.rehearsal.steps.map(stepLine); if (t.rehearsal.sections) t.rehearsal.sections.forEach(function(x){ if (x.rung) x.rung = stepName(x.rung); }); }
+
+/* ---------- helpers ---------- */
+function el(tag, cls, text){ var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+function clock(sec){ if (sec == null) return ''; sec = Math.max(0, Math.round(sec)); var m = Math.floor(sec/60), s = sec % 60; return m + ':' + String(s).padStart(2,'0'); }
+var NUM = ['no','one','two','three','four','five','six','seven','eight','nine','ten'];
+function word(n){ return n >= 0 && n < NUM.length ? NUM[n] : String(n); }
+function cap(s){ s = String(s || ''); return s.charAt(0).toUpperCase() + s.slice(1); }
+function plural(n, one, many){ return n === 1 ? one : (many || one + 's'); }
+function an(n){ return /^(8|11|18)/.test(String(n)) ? 'An' : 'A'; }
+function list(names){ return names.length <= 1 ? (names[0] || '') : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1]; }
+function q(text){ return '“' + text + '”'; }
+function qEl(text){ var e = el('q'); e.textContent = text; return e; }
+/* literal script directives render as code, so "add > key: ..." reads as an
+   action on the script */
+function withCode(parent, text){
+  String(text == null ? '' : text).split(/(minutes:\s*\d+|minutes:|>\s?key:)/).forEach(function(part){
+    if (!part) return;
+    if (/^(minutes:|>\s?key:)/.test(part)) parent.append(el('code','codetok',part));
+    else parent.append(document.createTextNode(part));
+  });
+}
+function rehearseHref(i){ return 'tellie://rehearse?take=' + encodeURIComponent(t.id) + '&spot=' + i; }
+var PLAY = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 1.2v9.6L10.4 6z" fill="currentColor"/></svg>';
+function button(label, href, soft){
+  var a = el('a', 'btn' + (soft ? ' soft' : ''));
+  a.href = href;
+  if (!soft) a.innerHTML = PLAY;   // a constant, never take data
+  a.append(document.createTextNode(label));
+  return a;
+}
+function chk(ok){ var c = el('div', 'chk' + (ok ? '' : ' no'), ok ? '✓' : '•'); c.setAttribute('aria-hidden','true'); return c; }
+function howLink(text){
+  if (String(text || '').indexOf('> key:') < 0) return null;
+  var a = el('a','howlink','How marks work, in Scripting Secrets →');
+  a.href = 'https://tellieapp.com/scripting?via=take-coach'; a.target = '_blank'; a.rel = 'noopener';
+  return a;
+}
+function dateOfId(id){   // ids are yyyy-MM-dd-HHmm-xxxx
+  var m = /^(\d{4})-(\d{2})-(\d{2})-(\d{2})(\d{2})/.exec(id || '');
+  return m ? new Date(+m[1], +m[2]-1, +m[3], +m[4], +m[5]) : null;
+}
+function shortDay(d){ return d ? d.toLocaleDateString(undefined, {month:'short', day:'numeric'}) : ''; }
+function shortWhen(d){ return d ? shortDay(d) + ', ' + d.toLocaleTimeString(undefined, {hour:'numeric', minute:'2-digit'}) : ''; }
+
+/* takes saved before 2026-12-10 could hand back the goal they had just met */
+function sameGoal(a, b){ return String(a || '').replace(/^Rehearse /, 'Practice ') === String(b || '').replace(/^Rehearse /, 'Practice '); }
+if (t.previousFix && t.previousFix.met && sameGoal(t.fix, t.previousFix.text)) t.fix = null;
+var rehearsal = t.rehearsal || null;
+var rSecs = (rehearsal && rehearsal.sections && rehearsal.sections.length) ? rehearsal.sections : null;
+var scriptName = String(t.scriptName || 'Untitled').replace(/\.(md|markdown|txt|text|rtf|docx?|pages)$/i, '');
+document.title = 'Tellie · ' + scriptName + ', take ' + t.takeNumber;
+
+/* trouble spots: the open ones (practice) and the cleared ones (wins). Spots
+   on the same sentence become one moment, one pin. */
+var spots = (t.troubleSpots || []).map(function(x, i){ return { x: x, i: i }; });
+var openSpots = spots.filter(function(s){ return s.x.state !== 'clean' && s.x.kind !== 'skippedLanded'; });
+var cleanSpots = spots.filter(function(s){ return s.x.state === 'clean'; });
+function mergeSpots(arr){
+  var out = [], by = {};
+  arr.forEach(function(s){
+    var k = s.x.startWord + '|' + s.x.sentence;
+    if (!by[k]){ by[k] = { sentence: s.x.sentence, section: s.x.sectionTitle, startWord: s.x.startWord, items: [] }; out.push(by[k]); }
+    by[k].items.push(s);
+  });
+  return out;
+}
+var moments = mergeSpots(openSpots);
+function momentTitle(m){
+  var pause = m.items.filter(function(s){ return s.x.kind === 'paused'; })[0];
+  var back = m.items.filter(function(s){ return s.x.kind === 'backedUp'; })[0];
+  var parts = [];
+  if (pause) parts.push((parts.length ? 'a' : an(pause.x.seconds).toLowerCase()) + ' ' + pause.x.seconds + '-second pause');
+  if (back) parts.push(back.x.count === 1 ? 'one restart' : word(back.x.count) + ' restarts');
+  return cap(parts.join(' and ')) + (pause && !back ? ' before ' : ' on ') + q(m.sentence);
+}
+function momentFix(m){
+  var pause = m.items.filter(function(s){ return s.x.kind === 'paused'; })[0];
+  /* takes saved before 2026-12-11 said "Rehearse"; the drill is Practice now */
+  return String((pause || m.items[0]).x.suggestion || '').replace(/\bRehearse\b/g, 'Practice').replace(/\brehearse\b/g, 'practice');
+}
+function momentLink(m){ return rehearseHref(m.items[0].i); }
+
+var scrolled = (t.offScript || []).filter(function(o){ return o.kind === 'scrolled'; });
+var adLibs = (t.offScript || []).filter(function(o){ return o.kind === 'adLib'; });
+var scrolledWords = scrolled.reduce(function(a, o){ return a + (o.words || 0); }, 0);
+var penalty = (t.score && t.score.scrolledPenalty) || 0;
+
+/* ---------- masthead ---------- */
+var mast = el('header','mast');
+var brand = el('div','brand'); brand.append(document.createTextNode('Tellie')); brand.append(el('i', null, '.'));
+mast.append(brand);
+var meta = el('div','meta');
+meta.append(el('b', null, scriptName));
+var when = new Date(t.startedAt);
+meta.append(document.createTextNode(' · Take ' + t.takeNumber + (isNaN(when) ? '' : ' · ' +
+  when.toLocaleDateString(undefined, {weekday:'long', month:'long', day:'numeric'}) + ', ' +
+  when.toLocaleTimeString(undefined, {hour:'numeric', minute:'2-digit'}))));
+mast.append(meta);
+var nav = el('nav','nav'); nav.setAttribute('aria-label','Takes of this talk');
+function chev(id, glyph, label){
+  if (id){ var a = el('a', null, glyph); a.href = id + '.html'; a.title = label; return a; }
+  var s = el('span', null, glyph); s.setAttribute('aria-hidden','true'); return s;
+}
+nav.append(chev(P.prevId, '‹', 'Previous take'));
+nav.append(chev(P.nextId, '›', 'Next take'));
+mast.append(nav);
+root.append(mast);
+
+/* ---------- hero: the score, the headline, the coach ---------- */
+var hero = el('div','hero');
+var ringwrap = el('div','ringwrap');
+var total = (t.score && t.score.total) || 0;
+var R = 72, C = 2 * Math.PI * R, fill = Math.max(0, Math.min(1, total / 100)) * C;
+var ring = el('div','ring'); ring.setAttribute('aria-label', 'Take score ' + total + ' out of 100');
+ring.innerHTML = '<svg width="168" height="168" viewBox="0 0 168 168" aria-hidden="true"><g transform="rotate(-90 84 84)">' +
+  '<circle class="trk" cx="84" cy="84" r="72" fill="none" stroke-width="14"/>' +
+  '<circle class="val" cx="84" cy="84" r="72" fill="none" stroke-width="14" stroke-linecap="round" stroke-dasharray="' + fill.toFixed(1) + ' ' + (C + 10).toFixed(1) + '"/>' +
+  '</g></svg>';
+var inner = el('div','in'); inner.append(el('div','score', String(total))); inner.append(el('div','lab','Take score'));
+ring.append(inner);
+ringwrap.append(ring);
+var trend = el('div','trend');
+if (journey.length >= 2){
+  var scores = journey.map(function(j){ return j.score; });
+  var lo = Math.min.apply(null, scores), hi = Math.max.apply(null, scores);
+  var pts = scores.map(function(s, i){
+    var x = scores.length === 1 ? 32 : 5 + i * (54 / (scores.length - 1));
+    var y = hi === lo ? 13 : 22 - 18 * (s - lo) / (hi - lo);
+    return [x, y];
+  });
+  var svg = '<svg class="spark" width="64" height="26" viewBox="0 0 64 26" aria-hidden="true"><polyline class="ln" points="' +
+    pts.map(function(p){ return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ') + '"/>';
+  pts.forEach(function(p, i){ svg += '<circle class="dt' + (i === pts.length - 1 ? ' now' : '') + '" cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="' + (i === pts.length - 1 ? 3.5 : 3) + '"/>'; });
+  svg += '</svg>';
+  trend.innerHTML = svg;   // numbers only
+  trend.title = journey.map(function(j){ return (j.current ? 'this take' : j.label) + ': ' + j.score; }).join(' · ');
+}
+if (t.previousScore != null){
+  var d = total - t.previousScore;
+  var ts = el('span');
+  ts.append(el('b', null, d > 0 ? '+' + d : d < 0 ? '−' + Math.abs(d) : 'Same'));
+  ts.append(document.createTextNode(d === 0 ? ' as last take' : ' since last take'));
+  trend.append(ts);
+} else {
+  trend.append(el('span', null, 'First take of this talk'));
+}
+ringwrap.append(trend);
+hero.append(ringwrap);
+
+var ht = el('div');
+var headline;
+if (t.tracked > 0 && t.score && t.score.total > 0 && t.covered > 0){
+  /* past ten, digits for both numbers ("4 of 13"); two of two is "Both" (TakeStore.headline) */
+  var pw = function(n){ return t.tracked > 10 ? String(n) : word(n); };
+  headline = t.covered === t.tracked
+    ? (t.tracked === 1 ? 'Your point landed.' : t.tracked === 2 ? 'Both points landed.' : 'All ' + pw(t.tracked) + ' points landed.')
+    : cap(pw(t.covered)) + ' of ' + pw(t.tracked) + ' points landed.';
+} else headline = t.verdict || 'Your take.';
+ht.append(el('h1', null, headline));
+/* the coach line, minus the sentence the headline already said */
+/* the coach line, minus what the cards below already say: the points (the
+   headline), own words (a win), the scroll cost (the next-take card) and the
+   long pause (its own lens) */
+var coach = String(t.coach || '')
+  .replace(/^All \d+ points? landed(, inside the slot)?\.\s*/, '')
+  .replace(/\s*You made "[^"]+" in your own words( \(and \d+ more\))?\./, '')
+  .replace(/\s*Scrolling past \d+ words cost \d+ points?, since nobody heard them in any form\./, '')
+  .replace(/\s*One pause ran \d+ seconds\.( If you lose the thread, a glance at the notch picks it back up\.)?/, '')
+  .replace(/\s*There was a \d+s dead spot; if you lose the thread, glance at the notch and keep going\./, '')   // takes saved before 2026-12-10
+  .trim();
+var others = journey.filter(function(j){ return !j.current; }).map(function(j){ return j.score; });
+var best = others.length && total > Math.max.apply(null, others);
+var upBits = [];
+if (prev && prev.backtracks > t.backtracks) upBits.push(t.backtracks + ' ' + plural(t.backtracks, 'restart') + ' instead of ' + prev.backtracks);
+if (prev && prev.longestPauseSec > t.longestPauseSec && prev.longestPauseSec > 5) upBits.push('the long pause down from ' + prev.longestPauseSec + ' seconds to ' + t.longestPauseSec);
+var ledeText = (best ? 'Your best take of this talk so far' + (upBits.length ? ', with ' + list(upBits) : '') + '. '
+  : upBits.length ? cap(list(upBits)) + '. ' : '') + coach;
+if (ledeText.trim()){ var lede = el('p','lede'); withCode(lede, ledeText.trim()); ht.append(lede); }
+hero.append(ht);
+root.append(hero);
+
+/* ---------- the one thing for next take ---------- */
+(function(){
+  var text = null, href = null, gain = null;
+  if (t.fix){
+    text = String(t.fix).replace(/^Rehearse /, 'Practice ');
+    if (/out loud, start to finish/.test(t.fix) && penalty > 0) gain = penalty;
+    else if (/pause|handoff/i.test(t.fix)){
+      var p = openSpots.filter(function(s){ return s.x.kind === 'paused'; })[0];
+      if (p) href = rehearseHref(p.i);
+    } else {
+      /* "Run X on its own a few times.": a spot in that section, a pause first */
+      var mRun = /^Run (.+) on its own a few times\.$/.exec(t.fix);
+      if (mRun){
+        var inSec = openSpots.filter(function(s){ return s.x.sectionTitle === mRun[1]; })
+          .sort(function(a, b){ return (a.x.kind === 'paused' ? 0 : 1) - (b.x.kind === 'paused' ? 0 : 1); })[0];
+        if (inSec) href = rehearseHref(inSec.i);
+      }
+    }
+  } else if (rSecs){
+    var weak = rSecs.filter(function(s){ return s.percent != null && s.percent < 90; })
+      .sort(function(a, b){ return a.percent - b.percent; })[0];
+    if (weak && weak.title){
+      text = 'Run ' + weak.title + ' on its own a few times.';
+      var inIt = openSpots.filter(function(s){ return s.x.sectionTitle === weak.title; })
+        .sort(function(a, b){ return (a.x.kind === 'paused' ? 0 : 1) - (b.x.kind === 'paused' ? 0 : 1); })[0];
+      if (inIt) href = rehearseHref(inIt.i);
+    }
+  }
+  if (!text && moments.length){
+    var m = moments[0];
+    var short = m.sentence.split(' ').length > 9 ? m.sentence.split(' ').slice(0, 8).join(' ') + '…' : m.sentence;
+    text = 'Give ' + q(short) + ' one more pass.';
+    href = momentLink(m);
+  }
+  if (!text) return;
+  var card = el('div','next');
+  var body = el('div','body');
+  body.append(el('div','k','For next take'));
+  var tt = el('div','t'); withCode(tt, text); body.append(tt);
+  var how = howLink(text); if (how) body.append(how);
+  card.append(body);
+  if (gain){
+    var g = el('div','gain'); g.append(el('div','v num', '+' + gain)); g.append(el('div','c', plural(gain, 'point') + ' waiting'));
+    card.append(g);
+  } else if (href) card.append(button('Practice it', href));
+  root.append(card);
+})();
+
+/* ---------- this take: three lenses, then what got better ---------- */
+(function(){
+  var sec = el('section');
+  sec.append(el('p','eyebrow','This take'));
+  var lenses = el('div','lenses');
+  function lens(k, v, small, dNode){
+    var L = el('div','lens'); L.append(el('div','k',k));
+    var vv = el('div','v num', v); if (small) vv.append(el('small', null, small)); L.append(vv);
+    if (dNode) L.append(dNode);
+    lenses.append(L); return L;
+  }
+  if (t.tracked > 0){
+    var L = lens('Points', String(t.covered), 'of ' + t.tracked);
+    var ticks = el('div','ticks'); ticks.setAttribute('aria-hidden','true');
+    for (var i = 0; i < t.tracked; i++){ var tk = el('i'); if (i >= t.covered) tk.className = 'off'; ticks.append(tk); }
+    L.append(ticks);
+    var keys = (t.sections || []).filter(function(s){ return s.kind === 'keyPoint'; }).length;
+    var musts = (t.sections || []).filter(function(s){ return s.kind === 'mustCover'; }).length;
+    var missed = (t.sections || []).filter(function(s){ return (s.kind === 'keyPoint' || s.kind === 'mustCover') && !s.credited; }).map(function(s){ return s.title; });
+    var dtext;
+    if (!missed.length){
+      var bits = [];
+      if (musts) bits.push(musts === 1 ? 'the must-cover' : musts === 2 ? 'both must-covers' : 'all ' + word(musts) + ' must-covers');
+      if (keys) bits.push(keys === 1 ? 'the key phrase' : keys === 2 ? 'both key phrases' : 'all ' + word(keys) + ' key phrases');
+      dtext = cap(bits.join(' and ')) + ', said.';
+    } else dtext = 'Next take: ' + list(missed) + '.';
+    L.append(el('div','d', dtext));
+  } else {
+    var L0 = lens('Points', '·');
+    var d0 = el('div','d'); withCode(d0, 'Add > key: under a heading and Tellie checks it off when you say it.'); L0.append(d0);
+  }
+  var timeD;
+  if (t.slotSec){
+    var mins = Math.round(t.slotSec / 60);
+    timeD = (t.overSec || 0) > 0 ? clock(t.overSec) + ' past your ' + mins + '-minute slot.' : 'Inside your ' + mins + '-minute slot.';
+  } else timeD = t.words + ' words heard, at ' + t.wpm + ' a minute.';
+  lens('Time', clock(t.durationSec), null, el('div','d', timeD));
+  var pd = el('div','d');
+  if (prev && prev.longestPauseSec > t.longestPauseSec){
+    pd.append(el('span','up','Down from ' + clock(prev.longestPauseSec))); pd.append(document.createTextNode(' last take.'));
+  } else if (t.longestPauseSec <= 5){
+    pd.textContent = 'Smooth all the way through.';
+  } else if (rehearsal && rehearsal.rung === 'By Memory'){
+    pd.textContent = 'A pause on By Memory is you reaching for the words. It shrinks every take.';
+  } else {
+    pd.textContent = 'If you lose the thread, a glance at the notch gets you rolling again.';
+  }
+  lens('Longest pause', clock(t.longestPauseSec), null, pd);
+  sec.append(lenses);
+
+  var wins = [];
+  function win(ok, title, subNodes){ wins.push({ ok: ok, title: title, sub: subNodes }); }
+  if (t.previousFix){
+    var pf = t.previousFix;
+    var s1 = el('div','s'); s1.append(qEl(String(pf.text).replace(/^Rehearse /, 'Practice '))); s1.append(document.createTextNode(' '));
+    withCode(s1, String(pf.note || '').replace(/^Done\.\s*/, '').replace(/^Not yet\.\s*/, '').replace(/\bRehearse\b/g, 'Practice'));
+    win(pf.met, pf.met ? "Last take's goal: done." : "Last take's goal: not yet.", s1);
+  }
+  cleanSpots.forEach(function(s){
+    var s2 = el('div','s'); s2.append(qEl(s.x.sentence)); s2.append(document.createTextNode(' Said as written, after one rehearsal.'));
+    win(true, 'A line that fought you came out clean.', s2);
+  });
+  if (prev && prev.verbatimPct != null && t.verbatimPct != null && t.verbatimPct - prev.verbatimPct >= 5){
+    win(true, t.verbatimPct + '% word for word, up from ' + prev.verbatimPct + '%.', el('div','s','The script is sticking.'));
+  }
+  if (prev && prev.backtracks > t.backtracks){
+    win(true, 'Restarts down from ' + prev.backtracks + ' to ' + t.backtracks + '.', el('div','s','Fewer stops than last take.'));
+  }
+  (t.sections || []).filter(function(s){ return s.credited && s.status === 'inYourWords'; }).forEach(function(s){
+    var s3 = el('div','s');
+    if (s.phrase && s.phraseHit){ s3.append(document.createTextNode('Your version carried ')); s3.append(qEl(s.phrase)); s3.append(document.createTextNode(', so the point counts.')); }
+    else s3.textContent = 'Your version carried the point.';
+    win(true, s.title + ', in your own words.', s3);
+  });
+  if (wins.length){
+    var box = el('div','wins');
+    wins.forEach(function(w){
+      var row = el('div','win'); row.append(chk(w.ok));
+      var b = el('div'); b.append(el('div','t', w.title)); if (w.sub) b.append(w.sub);
+      row.append(b); box.append(row);
+    });
+    sec.append(box);
+  }
+  root.append(sec);
+})();
+
+/* ---------- where to practice ---------- */
+(function(){
+  /* a rehearsal take carries the script words, so the busiest section gets
+     its own card with numbered pins where each moment happened */
+  var focus = null, offsets = {};
+  if (rSecs){
+    var at = 0;
+    rSecs.forEach(function(s){ offsets[s.title || ''] = at; at += (s.text || []).length; });
+    var count = {};
+    moments.forEach(function(m){ count[m.section] = (count[m.section] || 0) + 1; });
+    adLibs.forEach(function(o){ count[o.section] = (count[o.section] || 0) + 1; });
+    var bestN = 0;
+    rSecs.forEach(function(s){ var n = count[s.title || ''] || 0; if (n > bestN && s.text && s.text.length){ bestN = n; focus = s; } });
+  }
+  var regularItems = [];
+  if (!rSecs && scrolled.length && penalty > 0){
+    var bySec = {}, order = [];
+    scrolled.forEach(function(o){ if (!(o.section in bySec)){ bySec[o.section] = 0; order.push(o.section); } bySec[o.section] += o.words; });
+    regularItems.push({ quiet: true,
+      title: scrolledWords + ' words went by on scroll',
+      sub: list(order.map(function(n){ return n + ' (' + bySec[n] + ')'; })) + '. Saying them out loud is worth ' + penalty + ' ' + plural(penalty, 'point') + '.' });
+  }
+  var rest = moments.filter(function(m){ return !focus || m.section !== focus.title; });
+  if (!focus && !rest.length && !regularItems.length) return;
+
+  var sec = el('section');
+  sec.append(el('p','eyebrow','Where to practice'));
+  var n = 1;
+  function momentRow(num, quiet, title, sub, href){
+    var row = el('div','moment' + (quiet ? ' quiet' : ''));
+    row.append(el('span','pin', String(num)));
+    var b = el('div'); b.append(el('div','t', title)); if (sub) b.append(el('div','s', sub));
+    row.append(b);
+    if (href) row.append(button('Practice this line', href, true));
+    return row;
+  }
+  if (focus){
+    var fsec = (t.sections || []).filter(function(s){ return s.title === focus.title; })[0];
+    var fm = moments.filter(function(m){ return m.section === focus.title; });
+    var fa = adLibs.filter(function(o){ return o.section === focus.title; });
+    sec.append(el('h2', null, focus.title + ' is almost yours.'));
+    var subBits = [];
+    if (fsec && fsec.phrase && fsec.phraseHit) subBits.push('The point landed (' + q(fsec.phrase) + ').');
+    if (fa.length) subBits.push('Part of it went your own way, which is fine.');
+    if (fm.length) subBits.push(cap(word(fm.length)) + ' small ' + plural(fm.length, 'spot') + ' will smooth out with a few passes.');
+    if (subBits.length) sec.append(el('p','sub', subBits.join(' ')));
+
+    /* place each moment on the section's own words */
+    var base = offsets[focus.title || ''] || 0, words = focus.text, marks = focus.marks || '';
+    var pins = [];
+    fm.forEach(function(m){
+      var back = m.items.filter(function(s){ return s.x.kind === 'backedUp'; })[0];
+      var pause = m.items.filter(function(s){ return s.x.kind === 'paused'; })[0];
+      var idx = m.startWord - base + (back && !pause ? Math.max(0, back.x.splitAt) : 0);
+      pins.push({ at: Math.max(0, Math.min(words.length - 1, idx)), quiet: false, title: momentTitle(m), sub: momentFix(m), href: momentLink(m) });
+    });
+    if (fa.length){
+      /* the longest run of words not said as written is where it went your way */
+      var bestS = -1, bestL = 0, s0 = -1;
+      for (var i = 0; i <= marks.length; i++){
+        if (i < marks.length && marks.charAt(i) === 'r'){ if (s0 < 0) s0 = i; }
+        else if (s0 >= 0){ if (i - s0 > bestL){ bestL = i - s0; bestS = s0; } s0 = -1; }
+      }
+      var adWords = fa.reduce(function(a, o){ return a + o.words; }, 0);
+      var sub = 'Your version carried the point.';
+      if (bestS >= 0 && bestL >= 6){
+        var from = words.slice(bestS, bestS + 3).join(' '), to = words.slice(bestS + bestL - 3, bestS + bestL).join(' ');
+        sub = 'From ' + q(from) + ' to ' + q(to) + '. ' + sub;
+      }
+      pins.push({ at: bestS >= 0 ? bestS : 0, quiet: true, title: adWords + ' words in your own words', sub: sub });
+    }
+    pins.sort(function(a, b){ return a.at - b.at; });
+    var card = el('div','focus');
+    var head = el('div','focus-head'); head.append(el('span','nm', focus.title));
+    if (focus.percent != null){ var pc = el('span','pct', focus.percent + '%'); pc.append(el('small', null, 'word for word')); head.append(pc); }
+    card.append(head);
+    var para = el('p','script');
+    var pinAt = {};
+    pins.forEach(function(p){ p.n = n++; (pinAt[p.at] = pinAt[p.at] || []).push(p); });
+    words.forEach(function(w, i){
+      (pinAt[i] || []).forEach(function(p){ para.append(el('span','pin' + (p.quiet ? ' quiet' : ''), String(p.n))); });
+      var m = marks.charAt(i) || 'r';
+      para.append(el('span', m === 'y' ? 'y' : m === 'h' ? 'h' : 'r', w));
+      para.append(document.createTextNode(' '));
+    });
+    card.append(para);
+    var ms = el('div','moments');
+    pins.forEach(function(p){ ms.append(momentRow(p.n, p.quiet, p.title, p.sub, p.href)); });
+    card.append(ms);
+    sec.append(card);
+  } else {
+    var count2 = regularItems.length + rest.length;
+    sec.append(el('h2', null, count2 === 1 ? 'One quick win.' : cap(word(count2)) + ' quick wins.'));
+    sec.append(el('p','sub', t.tracked > 0 && t.covered === t.tracked
+      ? 'Every point already lands. These make the whole take sound as sure as the best of it.'
+      : 'Each of these makes the next take sound surer.'));
+  }
+  if (regularItems.length || rest.length){
+    var card2 = el('div','focus' + (focus ? ' also' : ''));
+    if (focus) card2.append(el('div','focus-head', 'Elsewhere'));
+    var ms2 = el('div','moments');
+    regularItems.forEach(function(it){ ms2.append(momentRow(n++, it.quiet, it.title, it.sub, null)); });
+    rest.forEach(function(m){ ms2.append(momentRow(n++, false, momentTitle(m), momentFix(m), momentLink(m))); });
+    card2.append(ms2);
+    sec.append(card2);
+  }
+  root.append(sec);
+})();
+
+/* ---------- the take, start to finish (designer round 3, 2026-12-10) ----------
+   Every section a bar as wide as its word count, end to end, along one
+   approximate clock (the take's length spread over the script). Nudges are
+   pinned by script position: quiet glow, spoken on its own, or asked for. */
+(function(){
+  if (!(t.sections || []).length) return;
+  var sec = el('section');
+  sec.append(el('p','eyebrow','The take, start to finish'));
+  var root2 = el('div','tl');
+  /* the app's own ear (SF Symbol, handed over as a picture at save time);
+     empty on a page drawn without it, so the drawn ear stands in */
+  var EAR_IMG = /*__EAR__*/'';
+  if (EAR_IMG) document.documentElement.style.setProperty('--ear-img', 'url("' + EAR_IMG + '")');
+  var EAR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 9a5.5 5.5 0 0 1 11 0c0 2.4-1.5 3.6-2.6 4.6-.9.8-1.4 1.5-1.4 2.9a3 3 0 0 1-5.6 1.5"/><path d="M9.5 9.2a2.5 2.5 0 0 1 5 0c0 1.3-.9 1.9-1.7 2.6"/></svg>';
+  var KIND = {words:'your next words', key:'a key phrase', mustCover:'a must-cover opening', anchor:'the next sentence', again:'that again'};
+  function earType(m){ return m.asked ? 'asked' : (m.spoken === false ? 'glow' : 'spoken'); }
+  var TYPE = {asked:'You asked', spoken:'Spoken on its own', glow:'Quiet glow'};
+  function earPin(type){
+    var p = el('span','ear-pin ' + type);
+    if (EAR_IMG) p.append(el('i','ear-sf')); else p.innerHTML = EAR;   // a constant, never take data
+    return p;
+  }
+  var total = 0, laid = [];
+  /* A heading with no words under it (a Word or Pages title over `#`
+     sections) is not part of the take: no empty "not reached" row. */
+  t.sections.filter(function(s){ return (s.words || 0) > 0 || s.kind === 'keyPoint' || s.kind === 'mustCover'; })
+    .forEach(function(s){ var w = Math.max(1, s.words || 0); laid.push({s:s, start:total, words:w}); total += w; });
+  var overWords = (t.overSec > 0 && t.slotSec > 0) ? Math.round(total * t.overSec / t.slotSec) : 0;
+  var grand = total + overWords;
+  function pct(w){ return 100 * w / grand; }
+  var off = {};
+  (t.offScript || []).forEach(function(m){ (off[m.section] = off[m.section] || []).push(m); });
+  var moms = (t.inEar && t.inEar.moments) || [];
+  var noPos = {};
+  moms.forEach(function(m){ if (m.pos == null) (noPos[m.section] = noPos[m.section] || []).push(m); });
+  Object.keys(noPos).forEach(function(k){ noPos[k].forEach(function(m, i){ m._pos = (i + 1) / (noPos[k].length + 1); }); });
+
+  var rows = el('div','tl-rows'), grid = el('div','tl-grid');
+  [25,50,75].forEach(function(f){ var g = el('i'); g.style.left = (f * total / grand) + '%'; grid.append(g); });
+  rows.append(grid);
+  laid.forEach(function(L){
+    var s = L.s, row = el('div','tl-row'), track = el('div','tl-track');
+    var bar = el('div','tl-bar');
+    bar.style.left = pct(L.start) + '%'; bar.style.width = pct(L.words) + '%';
+    var asW = s.densityPct != null ? Math.max(0, Math.min(100, s.densityPct)) : (s.status === 'covered' ? 100 : 0);
+    var scW = 0;
+    (off[s.title] || []).forEach(function(m){ if (m.kind === 'scrolled') scW += m.words || 0; });
+    var scPct = Math.min(100 - asW, 100 * scW / L.words);
+    var a = el('i','as'); a.style.flex = String(asW); bar.append(a);
+    var c = el('i','sc'); c.style.flex = String(scPct); bar.append(c);
+    var r = el('i'); r.style.flex = String(Math.max(0, 100 - asW - scPct)); bar.append(r);
+    bar.title = s.title + ': ' + asW + '% as written';
+    track.append(bar);
+    moms.forEach(function(m){
+      if (m.section !== s.title) return;
+      var p = m.pos != null ? m.pos : m._pos, type = earType(m);
+      var pin = earPin(type);
+      pin.style.left = 'clamp(11px, ' + pct(L.start + p * L.words) + '%, calc(100% - 11px))';
+      pin.title = clock(m.atSec) + ' · ' + TYPE[type] + ' · ' + (KIND[m.kind] || m.kind);
+      pin.setAttribute('role','img'); pin.setAttribute('aria-label', pin.title + ', ' + s.title);
+      pin.tabIndex = 0;
+      track.append(pin);
+    });
+    row.append(track);
+    var bits = [];
+    if (s.phrase) bits.push([s.phraseHit === false ? '✗' : '✓', s.phrase, true]);
+    else if (s.kind === 'mustCover') bits.push([s.credited ? '✓' : '', 'must-cover', false]);
+    var notes = [];
+    if (s.status === 'inYourWords') notes.push('in your own words');
+    else if (s.status === 'skipped') notes.push('skipped');
+    else if (s.status === 'neverReached') notes.push('not reached');
+    (off[s.title] || []).forEach(function(m){ notes.push((m.kind === 'adLib' ? 'ad-libbed ' : 'scrolled past ') + m.words + ' words'); });
+    if (s.densityPct != null && s.densityPct < 100 && s.status !== 'inYourWords') notes.push(s.densityPct + '% as written');
+    var lab = el('div','tl-lab');
+    lab.append(el('b', null, s.title));
+    bits.forEach(function(b){
+      lab.append(' ', el('span','sep','·'), ' ');
+      var it = el('span','it');
+      if (b[0]){ it.append(el('span', b[0] === '✓' ? 'ok' : null, b[0])); it.append(document.createTextNode(' ')); }
+      it.append(b[2] ? qEl(b[1]) : document.createTextNode(b[1]));
+      lab.append(it);
+    });
+    notes.forEach(function(n){ lab.append(' ', el('span','sep','·'), ' '); lab.append(el('span','it',n)); });
+    var startP = pct(L.start), endP = pct(L.start + L.words);
+    if (startP < 50) lab.style.setProperty('--pl', startP + '%');
+    else { lab.classList.add('end'); lab.style.setProperty('--pr', (100 - endP) + '%'); }
+    row.append(lab);
+    rows.append(row);
+  });
+  if (overWords > 0){
+    var orow = el('div','tl-row'), otrack = el('div','tl-track'), ob = el('div','tl-bar over');
+    ob.style.left = pct(total) + '%'; ob.style.width = pct(overWords) + '%';
+    otrack.append(ob); orow.append(otrack);
+    var olab = el('div','tl-lab end'); olab.append(el('b', null, 'Past your time')); olab.append(' ', el('span','sep','·'), ' '); olab.append(document.createTextNode('+' + clock(t.overSec)));
+    orow.append(olab); rows.append(orow);
+  }
+  root2.append(rows);
+  var axis = el('div','tl-axis');
+  [0,.25,.5,.75,1].forEach(function(f){
+    var tk = el('span', null, clock((t.durationSec || 0) * f));
+    tk.style.left = (f * 100 * total / grand) + '%';
+    axis.append(tk);
+  });
+  if (overWords > 0){ var e = el('span', null, clock((t.slotSec || 0) + t.overSec)); e.style.left = '100%'; axis.append(e); }
+  root2.append(axis);
+  sec.append(root2);
+  var keys = el('div','keys');
+  [['var(--good-cell)','As written',''],['var(--own)','Not word for word',''],['','Scrolled past','hatch']].forEach(function(k){
+    var sp = el('span'); var sw = el('i', k[2] || null); if (k[0]) sw.style.background = k[0]; sp.append(sw); sp.append(document.createTextNode(k[1])); keys.append(sp);
+  });
+  if (moms.length){
+    var n = {asked:0, spoken:0, glow:0};
+    moms.forEach(function(m){ n[earType(m)]++; });
+    ['glow','spoken','asked'].forEach(function(k){
+      var sp = el('span'); sp.append(earPin(k)); sp.append(document.createTextNode(TYPE[k] + ' ')); sp.append(el('b', null, String(n[k])));
+      keys.append(sp);
+    });
+  }
+  sec.append(keys);
+  if (!rehearsal) sec.append(el('p','fine','Built from your script and which of its words Tellie heard. Nothing you said is kept.'));
+  root.append(sec);
+})();
+
+/* ---------- By Heart (rehearsal takes) ---------- */
+if (rehearsal){
+  (function(){
+    var r = rehearsal;
+    var sec = el('section');
+    sec.append(el('p','eyebrow','By Heart'));
+    var top = el('div','magic-top');
+    var left = el('div');
+    var H = { 'By Memory': 'By memory, with the script out of sight.', 'First Words': 'From the first words of each line.', 'Full Script': 'With the full script in view.' };
+    left.append(el('h2', null, H[r.rung] || r.rung));
+    var nudges = r.nudges || 0;
+    var quiet = t.inEar && t.inEar.given > 0 && (t.inEar.spoken || 0) === 0;
+    var np = nudges === 0 ? 'no nudges' : word(nudges) + (quiet ? ' quiet ' : ' ') + plural(nudges, 'nudge');
+    var big = el('div','big num');
+    if (r.percent != null){
+      big.append(document.createTextNode(r.percent + '%'));
+      big.append(el('small', null, (r.rung === 'By Memory' ? 'by memory' : 'word for word') + ', ' + np));
+    } else {
+      big.className = 'bigline';
+      big.textContent = r.words != null ? 'Too short to score (' + r.words + ' words). Go a paragraph or more.'
+        : 'Turn on Voice Follow and Tellie scores how close you stay to your words.';
+    }
+    left.append(big);
+    top.append(left);
+    var right = el('div');
+    var ladder = el('div','ladder');
+    var RUNGS = ['Full Script','First Words','By Memory'], nowI = RUNGS.indexOf(r.rung);
+    var seen = {}; run.forEach(function(s){ seen[s.rung] = true; });
+    RUNGS.forEach(function(name, i){
+      if (i) ladder.append(el('span','bar' + (i <= nowI ? ' on' : '')));
+      ladder.append(el('span','rung' + (i === nowI ? ' now' : seen[name] ? ' was' : ''), name));
+    });
+    ladder.setAttribute('aria-label', 'By Heart steps: ' + RUNGS.join(', ') + '. This take: ' + r.rung + '.');
+    right.append(ladder);
+    var cur = -1; run.forEach(function(s, i){ if (s.current) cur = i; });
+    var before = cur > 0 ? run[cur - 1] : null;
+    var note = null;
+    if (before && before.rung !== r.rung) note = (RUNGS.indexOf(before.rung) < nowI ? 'Up from ' : 'Back from ') + before.rung + ' on ' + shortDay(dateOfId(before.id));
+    else if (before) note = 'Again on ' + r.rung + ' (last: ' + (before.percent != null ? before.percent + '%' : 'unscored') + ')';
+    if (note) right.append(el('div','ladder-note', note));
+    top.append(right);
+    sec.append(top);
+
+    var lines = [];
+    if (r.percent != null){
+      if (r.streak >= 2) lines.push(r.rung === 'By Memory' ? 'Two good takes in a row: you know it by heart.' : 'Two good takes in a row: on to the next step.');
+      else if (r.streak === 1 && r.rung !== 'By Memory') lines.push('One more like that moves you up a step.');
+    }
+    if (r.steps && r.steps.length) lines.push('Next take: ' + r.steps.map(function(s){ return s.replace(': ', ' goes to '); }).join(', ') + '.');
+    if (lines.length) sec.append(el('p','sub', lines.join(' ')));
+
+    if (rSecs){
+      /* one row per section: its cells, and its own words one click away,
+         right under them (Steve, 2026-12-10: the cells alone said nothing).
+         A cell and its word light up together on hover. */
+      var rib = el('div','ribbon');
+      rSecs.forEach(function(s){
+        if (!s.text || !s.text.length) return;
+        var row = el('div','rrow');
+        var hd = el('button','hd'); hd.type = 'button'; hd.setAttribute('aria-expanded','false');
+        hd.append(el('span','nm', s.title || 'Your talk'));
+        if (s.percent != null && s.percent >= 90 && !s.helped) hd.append(el('span','heart','By heart'));
+        if (s.percent != null) hd.append(el('span','p', s.percent + '%'));
+        else hd.append(el('span','p na','not scored this take'));
+        hd.append(el('span','chev'));
+        row.append(hd);
+        var cells = el('div','cells');
+        var words = el('div','rwords'); words.hidden = true;
+        var cellEls = [], wordEls = [];
+        s.text.forEach(function(w, i){
+          var m = s.marks.charAt(i) || 'r', k = m === 'y' ? 'y' : m === 'h' ? 'h' : 'r';
+          var c = el('i', k); c.title = w; cells.append(c); cellEls.push(c);
+          var sp = el('span', k, w); words.append(sp); words.append(document.createTextNode(' ')); wordEls.push(sp);
+          function on(){ c.classList.add('lit'); sp.classList.add('lit'); }
+          function off(){ c.classList.remove('lit'); sp.classList.remove('lit'); }
+          c.addEventListener('mouseenter', on); c.addEventListener('mouseleave', off);
+          sp.addEventListener('mouseenter', on); sp.addEventListener('mouseleave', off);
+          c.addEventListener('click', function(){ open(true); sp.classList.add('lit'); setTimeout(off, 1200); });
+        });
+        function open(v){ words.hidden = !v; row.classList.toggle('open', v); hd.setAttribute('aria-expanded', v ? 'true' : 'false'); }
+        hd.addEventListener('click', function(){ open(words.hidden); });
+        row.append(cells);
+        row.append(words);
+        rib.append(row);
+      });
+      sec.append(rib);
+      var keys = el('div','keys');
+      [['var(--good-cell)','Word for word'],['var(--hint)','A nudge gave it'],['var(--own)','Your own words']].forEach(function(k){
+        var sp = el('span'); var sw = el('i'); sw.style.background = k[0]; sp.append(sw); sp.append(document.createTextNode(k[1])); keys.append(sp);
+      });
+      sec.append(keys);
+      sec.append(el('p','fine','Built from your script and which of its words Tellie heard. Nothing you said is kept.'));
+    }
+    root.append(sec);
+  })();
+}
+
+/* ---------- everything else, one tap away ---------- */
+(function(){
+  var sec = el('section'); sec.style.marginBottom = '0'; sec.setAttribute('aria-label','More about this take');
+  function disc(label, hint, body){
+    var d = el('details'); var s = el('summary', null, label + ' ');
+    if (hint) s.append(el('span','hint', hint));
+    d.append(s); var b = el('div','dbody'); b.append(body); d.append(b); sec.append(d);
+  }
+  /* every number, with last take beside it when there is one */
+  var grid = el('div','grid');
+  function tile(k, v, dText, better){
+    var T = el('div','tile'); T.append(el('div','k',k)); T.append(el('div','v num', v));
+    if (dText) T.append(el('div','d' + (better ? ' up' : ''), dText));
+    grid.append(T);
+  }
+  function vs(now, then, lowerIsBetter, fmt){
+    if (then == null || now == null) return [null, false];
+    fmt = fmt || String;
+    if (now === then) return ['same as last take', false];
+    var better = lowerIsBetter ? now < then : now > then;
+    return [(now < then ? 'down from ' : 'up from ') + fmt(then), better];
+  }
+  tile('Time', clock(t.durationSec), t.slotSec ? ((t.overSec || 0) > 0 ? clock(t.overSec) + ' past the slot' : 'inside the slot') : 'no time limit set', false);
+  tile('Words heard', String(t.words), 'of ' + t.scriptWords + ' in the script', false);
+  var pv = vs(t.wpm, prev && prev.wpm, false); tile('Pace', String(t.wpm), 'words a minute' + (pv[0] ? ', ' + pv[0] : ''), false);
+  if (t.verbatimPct != null){ var vv = vs(t.verbatimPct, prev && prev.verbatimPct, false, function(x){ return x + '%'; }); tile('Word for word', t.verbatimPct + '%', vv[0], vv[1]); }
+  var lp = vs(t.longestPauseSec, prev && prev.longestPauseSec, true, clock); tile('Longest pause', clock(t.longestPauseSec), lp[0], lp[1]);
+  var bt = vs(t.backtracks, prev && prev.backtracks, true); tile('Restarts', String(t.backtracks), bt[0], bt[1]);
+  if (t.fillers) tile('Filler words', String(t.fillers), null, false);
+  disc('Every number', 'time, pace, words, restarts', grid);
+
+  /* the points, on a rehearsal take (a regular take shows them section by section) */
+  if (rehearsal && t.tracked > 0){
+    var pl = el('div','list');
+    (t.sections || []).filter(function(s){ return s.kind === 'keyPoint' || s.kind === 'mustCover'; }).forEach(function(s){
+      var li = el('div','li');
+      li.append(el('span', s.credited ? 'ok' : 'tm', s.credited ? '✓' : '•'));
+      li.append(el('span', null, s.title));
+      li.append(el('span','x', s.kind === 'keyPoint' && s.phrase ? 'key phrase ' + q(s.phrase) : 'must-cover'));
+      pl.append(li);
+    });
+    disc('Points', t.covered + ' of ' + t.tracked, pl);
+  }
+
+  /* nudges */
+  var moms = (t.inEar && t.inEar.moments) || [];
+  if (moms.length){
+    var KIND = { words:'your next words', key:'a key phrase', mustCover:'a must-cover opening', anchor:'the next sentence', again:'that again' };
+    var nl = el('div','list');
+    moms.slice().sort(function(a, b){ return a.atSec - b.atSec; }).forEach(function(m){
+      var li = el('div','li');
+      li.append(el('span','tm', clock(m.atSec)));
+      li.append(el('span', null, m.section));
+      li.append(el('span','x', (KIND[m.kind] || m.kind) + (m.asked ? ', asked' : '') + (m.spoken === false ? ', a glow' : ', spoken')));
+      nl.append(li);
+    });
+    var asked = t.inEar.asked || 0, spokenN = t.inEar.spoken || 0, g = t.inEar.given;
+    var hint = g + (spokenN === 0 ? (g === 1 ? ', a quiet glow' : ', all quiet glows') : ', ' + spokenN + ' spoken') +
+      (asked === 0 ? ', none asked for' : ', ' + asked + ' asked for');
+    disc('Nudges', hint, nl);
+  }
+
+  /* take to take */
+  if (journey.length >= 2){
+    var jr = el('div','journey');
+    var rungOf = {}; run.forEach(function(s){ rungOf[s.id] = s.rung; });
+    journey.forEach(function(j){
+      var card = j.current ? el('div','jt now') : el('a','jt');
+      if (!j.current) card.href = j.id + '.html';
+      card.append(el('div','v num', String(j.score)));
+      var label = j.current ? 'This take' : shortWhen(dateOfId(j.id)) || j.label;
+      if (rungOf[j.id]) label += ' · ' + rungOf[j.id];
+      card.append(el('div','c', label));
+      jr.append(card);
+    });
+    disc('Take to take', journey.map(function(j){ return j.score; }).join(', '), jr);
+  }
+  root.append(sec);
+})();
+
+/* ---------- footer ---------- */
+var foot = el('footer','foot');
+var lock = el('span','lock');
+lock.innerHTML = '<svg width="12" height="14" viewBox="0 0 12 14" aria-hidden="true"><rect x="1" y="6" width="10" height="7.5" rx="2" fill="currentColor"/><path d="M3.3 6V4.3a2.7 2.7 0 0 1 5.4 0V6" stroke="currentColor" stroke-width="1.6" fill="none"/></svg>';
+lock.append(document.createTextNode('Saved on your Mac, never uploaded. Nothing you said is kept. Tellie Pro.'));
+foot.append(lock);
+var all = el('a', null, 'All takes →'); all.href = 'index.html';
+foot.append(all);
+root.append(foot);
+})();
+</script>
+</body>
+</html>

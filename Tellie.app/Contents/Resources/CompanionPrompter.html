@@ -1,0 +1,1121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Tellie</title>
+<script>if (self !== top) document.documentElement.classList.add('embed');</script>
+<style>
+  /* ============================================================
+     The companion prompter: this device is a screen, the Mac is the brain.
+     Served by CompanionServer at /prompter. Rendering matches the /help demo
+     engine (stagehand-demo.js) and PrompterView: accent #ff9f0a, pip green
+     #34d15c, muted reading green #8fcc97, pending amber #ffdcb0, risk
+     #ff453a, word backlight systemOrange @ .55. All display controls are
+     LOCAL to this device; the Mac stays in charge of the take.
+     Self-contained: no fonts, no frameworks, nothing fetched from anywhere
+     except /state on this same LAN server.
+     ============================================================ */
+  :root{
+    --accent:#ff9f0a; --good:#34d15c; --covered:#8fcc97; --pending:#ffdcb0;
+    --risk:#ff453a; --text:#eceae6; --muted:#8e8a82; --faint:#5d5a54;
+    --bg:#000; --chin:#0c0c0d; --brand:#ff7a00;
+    --fs:1; --col:100%;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  html,body{margin:0; height:100%; overflow:hidden}
+  body{background:var(--bg); color:var(--text);
+       font:16px/1.5 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",sans-serif;
+       user-select:none; -webkit-user-select:none}
+  .num{font-family:ui-monospace,"SF Mono",Menlo,monospace; font-variant-numeric:tabular-nums}
+
+  .cp-status{position:fixed; top:0; left:0; right:0; height:44px; z-index:20;
+    display:flex; align-items:center; gap:10px; padding:0 14px;
+    padding-top:env(safe-area-inset-top);
+    background:linear-gradient(#000 55%,transparent); font-size:13px; color:var(--muted)}
+  .cp-dot{width:8px; height:8px; border-radius:50%; background:var(--good);
+    box-shadow:0 0 6px rgba(52,209,92,.7); animation:cpPulse 2.2s ease-in-out infinite}
+  @keyframes cpPulse{50%{opacity:.45}}
+  .cp-live{color:#bdb9b1; font-weight:600; letter-spacing:.04em}
+  /* When the take is recordable this window can land in a screen recording,
+     so brand the corner and drop the LIVE debug indicator. Steve, 2026-08-28. */
+  /* Fixed at the exact same point as the Status/Checklist wordmarks (top+9,
+     left:18, 16px) so it never jumps when you switch to this view. Steve,
+     2026-08-30. */
+  .cp-wordmark{position:fixed; top:calc(env(safe-area-inset-top) + 9px); left:18px; z-index:50;
+    display:none; font-weight:800; font-size:16px; color:#fff; letter-spacing:-.01em}
+  .cp-wordmark i{font-style:normal; color:var(--brand)}
+  .cp-status.rec .cp-dot, .cp-status.rec .cp-live{display:none}
+  .cp-status.rec .cp-wordmark{display:block}
+  .cp-src{color:var(--faint); overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+  .cp-statuslink{color:var(--faint); text-decoration:none; font-size:12.5px; flex:none}
+  /* Fixed at one viewport point, and byte-identical in size, across all three
+     views (Status, Outline, Prompter) so switching views never shifts or
+     resizes it. It floats centered over the status bar; LIVE sits left,
+     Play/Reset/gear right. Steve, 2026-08-28. */
+  /* Labeled toggle: the name sits under each glyph, always visible (a hover
+     tooltip never shows on touch). Fixed and centered, byte-identical on all
+     three views, so it never shifts when you switch tabs. The transport
+     controls moved into the gear drawer to leave the center clear. Steve,
+     2026-08-30. */
+  .cp-modes{display:flex; gap:2px; background:#1c1c1f; border-radius:10px; padding:3px;
+    position:fixed; top:calc(env(safe-area-inset-top) + 4px); left:50%; transform:translateX(-50%); z-index:50}
+  .cp-mode{min-width:54px; padding:5px 7px 4px; border-radius:8px;
+    display:flex; flex-direction:column; align-items:center; gap:3px;
+    color:#7d7a73; text-decoration:none; transition:background .15s, color .15s}
+  .cp-mode svg{width:17px; height:17px}
+  .cp-name{font-size:10px; font-weight:700; letter-spacing:.01em; line-height:1}
+  .cp-mode.on{background:#2c2c31; color:#fff}
+  .cp-mode:active{background:#26262a}
+  /* "Both" (side by side) only exists on a wide screen. Same query as the
+     auto-switch in the script. */
+  .cp-mode.both{display:none}
+  @media (min-width:760px) and (min-height:560px) and (min-aspect-ratio:9/10){ .cp-mode.both{display:flex} }
+  /* Framed as the right half of /both: the shell owns the toggle, and its
+     gear opens this view's Controls (companionOpenControls). */
+  html.embed .cp-modes, html.embed .cp-gear{display:none!important}
+  .cp-sp{flex:1}
+  .cp-paired{font-size:10.5px; font-weight:700; letter-spacing:.06em; color:#7fd694;
+    background:rgba(52,209,92,.12); border:1px solid rgba(52,209,92,.35); border-radius:999px;
+    padding:3px 9px; flex:none}
+  .cp-tbtn{width:34px; height:34px; border-radius:50%; border:1px solid #26262a;
+    background:rgba(20,20,22,.8); color:#bdb9b1; display:grid; place-items:center;
+    cursor:pointer; font-size:14px; flex:none}
+  /* play / restart / Voice Follow live in the gear drawer, sized bigger and
+     colored to match the Mac's own control bar (PrompterView): pause turns
+     black-on-orange while playing, and the mic turns black-on-green with a
+     waveform while Voice Follow is listening. Steve, 2026-08-30. */
+  .cp-takerow{display:flex; align-items:center; gap:12px; margin-bottom:4px}
+  .cp-takerow .cp-tbtn{width:44px; height:44px; font-size:16px;
+    background:rgba(255,255,255,.08); border-color:transparent; color:#fff}
+  .cp-takerow .cp-tbtn.playing{background:var(--accent); color:#000}
+  .cp-takerow .cp-mic.on{background:var(--good); color:#000}
+  .cp-mic svg{width:19px; height:19px}
+  .cp-mic .mic-on{display:none}
+  .cp-mic.on .mic-off{display:none}
+  .cp-mic.on .mic-on{display:block}
+  /* play.fill / pause.fill and arrow.counterclockwise as SVG, matching the Mac.
+     The icon swaps by class (never by innerHTML), so a rewrite can never land
+     mid-tap and swallow the click. Steve, 2026-08-30. */
+  .cp-play svg{width:18px; height:18px}
+  .cp-reset svg{width:19px; height:19px}
+  .cp-play .pause-icon{display:none}
+  .cp-play.playing .play-icon{display:none}
+  .cp-play.playing .pause-icon{display:block}
+  .cp-gear{width:34px; height:34px; border-radius:50%; flex:none;
+    border:1px solid #26262a; background:rgba(20,20,22,.8); color:#bdb9b1;
+    display:grid; place-items:center; cursor:pointer; font-size:16px}
+  .cp-recon{position:fixed; top:56px; left:50%; transform:translateX(-50%) translateY(-8px);
+    z-index:30; background:rgba(28,22,10,.95); border:1px solid rgba(255,159,10,.5);
+    color:#ffd699; font-size:13px; font-weight:600; padding:7px 14px; border-radius:999px;
+    opacity:0; pointer-events:none; transition:.25s}
+  .cp-recon.on{opacity:1; transform:translateX(-50%) translateY(0)}
+
+  .cp-mirrorable{position:absolute; inset:0; transition:transform .35s ease}
+  .cp-mirrorable.mirror{transform:scaleX(-1)}
+  .cp-frame{position:absolute; top:0; bottom:64px; left:0; right:0; overflow:hidden; touch-action:none;
+    display:flex; justify-content:center}
+  .cp-scroll{width:var(--col); max-width:100%; padding:96px 34px 45vh; will-change:transform}
+  /* All the vertical gaps also grow sublinearly with the font (Steve,
+     2026-09-01): half-fixed, half-scaling, so 1x is unchanged but big sizes
+     close up instead of tripling. */
+  .cp-sec{margin:0 0 calc(15px + 15px*var(--fs))}
+  /* the marks render exactly as the Mac shows them: minutes: and key lines
+     in dim mono, the document title big and orange */
+  .cp-min{font-family:ui-monospace,"SF Mono",Menlo,monospace; font-size:calc(13px*var(--fs));
+    color:#6a675f; margin:0 0 calc(13px + 13px*var(--fs))}
+  .cp-title{font-size:calc(30px*var(--fs)); font-weight:800; color:var(--accent);
+    margin:0 0 calc(13px + 13px*var(--fs)); letter-spacing:-.015em}
+  .cp-key{font-family:ui-monospace,"SF Mono",Menlo,monospace; font-size:calc(13px*var(--fs));
+    color:#6a675f; margin:calc(-3px*var(--fs)) 0 calc(5px + 4px*var(--fs)); letter-spacing:.02em}
+  .cp-h{font-size:calc(21px*var(--fs)); font-weight:700; color:var(--accent);
+    margin:0 0 calc(5px + 4px*var(--fs)); letter-spacing:-.01em; transition:color 1.2s ease}
+  .cp-h.said{color:var(--covered)}
+  /* Line spacing grows SUBLINEARLY with the font scale (Steve, 2026-09-01):
+     a fixed 1.52 ratio looks right small but at 3x adds ~119px between lines,
+     so almost nothing fits. This keeps ~1.5 at 1x and tightens harder toward
+     ~1.12 at 3x, so scrolling up big shows a lot more of the text. */
+  .cp-body{font-size:calc(26px*var(--fs)); line-height:calc(15px + 24px*var(--fs)); font-weight:500;
+    color:var(--text); margin:0; transition:color 1.4s ease; overflow-wrap:break-word}
+  .cp-pbr{display:block;height:calc(4px + 12px*var(--fs))}
+  .cp-body.mc{color:var(--pending)}
+  /* a [cue] note to the speaker: the Mac's pale-yellow italic, never a word.
+     It wraps like the words around it (Andrew, 2026-11-01): nowrap ran a long
+     direction off the side of an iPad. */
+  .cp-cue{color:#f2d98c; font-style:italic; font-weight:400; font-size:.82em}
+  .cp-w.b{font-weight:800} .cp-w.i{font-style:italic}
+  .cp-body.mc.covered{color:var(--covered)}
+  .cp-w{border-radius:5px; padding:0 2px; margin:0 -2px}
+  /* By Heart (1.8): the Prompter tab follows the Mac's step.
+     First Words re-flows like the Mac: one line per sentence, its first four
+     words and an ellipsis. By Memory hides the text in place (the glow words
+     show after a stall). Word spans stay in the DOM either way, so the Mac's
+     word index still lands; a hidden word scrolls to the nearest shown one. */
+  .st-fw .cp-t:not(.fwk), .st-fw .cp-cue, .st-fw .cp-pbr, .st-fw .cp-w:not(.fwh){display:none}
+  .st-fw .cp-w.fws::before{content:""; display:block; height:calc(6px*var(--fs))}
+  .st-fw .cp-w.fwe::after{content:"\2026"}
+  .st-fw .cp-key, .st-mem .cp-key{display:none}
+  .st-mem .cp-body, .st-mem .cp-body *, .cp-body.st-mem, .cp-body.st-mem *{color:transparent!important}
+  .st-mem .cp-w:not(.glow){background:transparent!important}
+  .st-mem .cp-w.glow{color:#ffd9a6!important}
+  .st-mem .cp-h{opacity:.3}
+  /* the step row: under the page, over the chin, warm like the Mac's */
+  .cp-steprow{position:absolute; left:0; right:0; bottom:64px; height:42px; z-index:6; display:none;
+    align-items:center; gap:12px; padding:0 16px; font-size:13.5px;
+    background:linear-gradient(rgba(255,159,10,.17),rgba(255,159,10,.09)); border-top:1px solid rgba(255,159,10,.32)}
+  html.stepping .cp-steprow{display:flex}
+  html.stepping .cp-frame{bottom:106px}
+  .cp-steprow .lbl{color:#ffe8cd; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .cp-steprow .lbl i{font-style:normal; color:rgba(255,232,205,.55); font-weight:500}
+  .cp-steprow .sp{flex:1}
+  .cp-steprow button{font:inherit; font-size:13px; color:#eee; background:rgba(255,255,255,.12); border:0; border-radius:999px; padding:5px 12px; cursor:pointer; white-space:nowrap}
+  .cp-steprow button[aria-pressed=true]{background:#ff9f0a; color:#1a0d00; font-weight:600}
+  .cp-w.cur{background:rgba(255,149,0,.55)}
+  /* appearance: initialized from the Mac's settings, adjustable locally */
+  .cp-scroll.serif .cp-h, .cp-scroll.serif .cp-body, .cp-scroll.serif .cp-title{font-family:ui-serif,"New York",Georgia,serif}
+  .cp-scroll.dyslexic .cp-h, .cp-scroll.dyslexic .cp-body, .cp-scroll.dyslexic .cp-title{font-family:"OpenDyslexic",-apple-system,sans-serif}
+  .cp-scroll.caps .cp-h, .cp-scroll.caps .cp-body, .cp-scroll.caps .cp-title{text-transform:uppercase}
+  .cp-scroll.centered .cp-h, .cp-scroll.centered .cp-body, .cp-scroll.centered .cp-title,
+  .cp-scroll.centered .cp-key, .cp-scroll.centered .cp-min{text-align:center}
+
+  /* the runway banner from the /help demo engine, floated above the chin */
+  .sh-runway{position:absolute; left:14px; right:14px;
+    bottom:calc(76px + env(safe-area-inset-bottom)); z-index:5;
+    border-radius:10px; background:rgba(32,12,10,.97); border:1px solid rgba(255,69,58,.34);
+    display:flex; align-items:center; gap:11px; padding:11px 14px;
+    opacity:0; transform:translateY(8px); pointer-events:none; transition:all .35s ease}
+  .sh-runway.on{opacity:1; transform:none; pointer-events:auto}
+  .sh-runway .warn{width:17px; height:17px; color:var(--risk); flex:none}
+  .sh-runway .msg{font-size:13.5px; color:rgba(255,255,255,.92)}
+  .sh-runway .msg b{color:var(--accent); font-weight:600}
+  .sh-runway .jump{margin-left:auto; flex:none; font-size:12.5px; font-weight:600;
+    color:#1a1200; background:var(--accent); border-radius:8px; padding:6px 13px; cursor:pointer}
+
+  .cp-chin{position:absolute; left:0; right:0; bottom:0; height:64px; z-index:6;
+    padding-bottom:env(safe-area-inset-bottom);
+    background:var(--chin); border-top:1px solid #1d1d20;
+    display:flex; align-items:center; gap:14px; padding-left:16px; padding-right:16px;
+    font-size:13.5px; color:var(--muted)}
+  .cp-pips{display:flex; gap:7px; align-items:center}
+  .cp-pip{width:14px; height:14px; flex:none}
+  /* the chin pips jump the take, like the Mac's pips: click to go, hover to
+     enlarge as a target. Scoped to the chin so the navigator pips are unaffected. */
+  .cp-chin .cp-pip{cursor:pointer; transition:transform .12s}
+  .cp-chin .cp-pip:hover{transform:scale(1.35)}
+  .cp-count{color:#bdb9b1; font-weight:600}
+  .cp-navlabel{flex:1; text-align:center; color:#d8d4cc; font-weight:600;
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis; cursor:pointer}
+  .cp-navlabel::after{content:" \25BE"; color:var(--faint); font-size:11px}
+  .cp-time{color:#bdb9b1; font-weight:600}
+  .cp-time.low{color:var(--risk)}
+
+  .cp-navpop{position:fixed; left:50%; bottom:calc(84px + env(safe-area-inset-bottom));
+    transform:translateX(-50%) translateY(6px); z-index:45;
+    background:rgba(22,22,24,.98); border:1px solid #2c2c31; border-radius:14px;
+    padding:8px; min-width:256px; max-width:86vw; opacity:0; pointer-events:none;
+    transition:.2s; box-shadow:0 12px 34px rgba(0,0,0,.55)}
+  .cp-navpop.on{opacity:1; pointer-events:auto; transform:translateX(-50%)}
+  .cp-navrow{display:flex; align-items:center; gap:11px; padding:10px 12px;
+    border-radius:9px; font-size:14.5px; color:#d8d4cc; cursor:pointer}
+  .cp-navrow:active{background:#2a2a2f}
+  .cp-navrow.cur{background:#0a84ff; color:#fff}
+  .cp-navrow .nv-check{margin-left:auto; font-weight:700}
+  .cp-navrow .cp-pip{width:13px; height:13px}
+  .cp-peekpill{position:fixed; top:calc(52px + env(safe-area-inset-top)); left:50%;
+    transform:translateX(-50%); z-index:32; font:inherit; font-size:13px; font-weight:600;
+    color:#ffd699; background:rgba(28,22,10,.95); border:1px solid rgba(255,159,10,.5);
+    border-radius:999px; padding:7px 14px; display:none; pointer-events:none}
+  .cp-peekpill.on{display:block}
+  /* Holding: when the Mac isn't listening (plain Play, or the presenter
+     scrolling by hand), the Mac's position runs on its own clock, not the
+     speaker's, so your scroll HOLDS instead of snapping back after 3s. The pill
+     becomes a button with the way back (Maria's live show, Steve-approved
+     mockup mockups/companion-hold, 2026-11-20). */
+  .cp-holdpill{position:fixed; top:calc(52px + env(safe-area-inset-top)); left:50%;
+    transform:translateX(-50%); z-index:32; font:inherit; font-size:13px; font-weight:600;
+    color:#ffd699; background:rgba(28,22,10,.95); border:1px solid rgba(255,159,10,.5);
+    border-radius:999px; padding:6px 6px 6px 14px; display:none; align-items:center; gap:10px;
+    cursor:pointer; white-space:nowrap}
+  .cp-holdpill.on{display:flex}
+  .cp-holdpill .back{background:var(--accent); color:#1a1200; border-radius:999px;
+    padding:5px 12px; display:flex; align-items:center; gap:6px}
+  .cp-holdpill .back svg{width:13px; height:13px}
+  /* the Mac's spot on the right edge, only while holding */
+  .cp-macmark{position:absolute; right:10px; top:0; width:6px; height:28px; border-radius:3px;
+    background:var(--accent); z-index:8; opacity:0; pointer-events:none;
+    box-shadow:0 0 8px rgba(255,159,10,.6); transition:opacity .2s}
+  .cp-macmark.on{opacity:.9}
+  /* "· scrolling by hand": the Mac stopped listening mid-take */
+  .cp-modetag{color:#bdb9b1; font-weight:500; display:none}
+  .cp-modetag.on{display:inline}
+  .cp-status.rec .cp-modetag{display:none}
+
+  .cp-scrim{position:fixed; inset:0; z-index:38; background:rgba(0,0,0,.45);
+    opacity:0; pointer-events:none; transition:opacity .25s}
+  .cp-scrim.on{opacity:1; pointer-events:auto}
+  /* A shade lighter than the prompter, so the drawer's edge reads against
+     the black and it's obvious how to close it. Steve, 2026-11-01. */
+  .cp-drawer{position:fixed; top:0; bottom:0; right:0; width:min(320px,85vw); z-index:40;
+    background:#2a2a2e; border-left:1px solid #3d3d44; padding:24px 22px;
+    padding-top:calc(24px + env(safe-area-inset-top));
+    transform:translateX(105%); transition:transform .3s cubic-bezier(.3,.9,.3,1);
+    display:flex; flex-direction:column; gap:22px; overflow-y:auto}
+  .cp-drawer.on{transform:none}
+  .cp-dclose{position:absolute; top:calc(14px + env(safe-area-inset-top)); right:14px; width:32px; height:32px;
+    border-radius:50%; border:0; background:#45454d; color:#fff; font-size:22px; line-height:1;
+    display:flex; align-items:center; justify-content:center; cursor:pointer; padding:0}
+  .cp-dclose:active{background:#52525a}
+  /* the faint gray is for the black page; on the lighter drawer it lifts */
+  .cp-drawer .cp-sub, .cp-drawer .cp-dh small, .cp-drawer .cp-note{color:#8e8a82}
+  .cp-drawer .cp-note b{color:#c9c5bd}
+  .cp-dh{font-size:15px; font-weight:700; color:#eceae6; margin:0; padding-right:40px}
+  .cp-dh small{display:block; font-size:12px; font-weight:500; color:var(--faint); margin-top:3px}
+  .cp-row{display:flex; align-items:center; justify-content:space-between; gap:12px}
+  .cp-lab{font-size:14px; color:#c9c5bd; font-weight:600}
+  .cp-sub{font-size:11.5px; color:var(--faint); margin-top:2px}
+  .cp-seg{display:flex; background:#1c1c1f; border-radius:9px; padding:3px; gap:3px}
+  .cp-seg button{font:inherit; font-size:12.5px; font-weight:600; color:#a09c94;
+    background:none; border:0; border-radius:7px; padding:6px 12px; cursor:pointer}
+  .cp-seg button.on{background:#4a4a52; color:#fff}
+  .cp-copy{font:inherit; font-size:12.5px; font-weight:600; color:#fff; background:#45454d;
+    border:0; border-radius:8px; padding:8px 15px; cursor:pointer; flex:none;
+    display:inline-flex; align-items:center; justify-content:center; text-decoration:none}
+  .cp-copy:active{background:#52525a}
+  /* The Settings QR code, so another phone or iPad can scan its way in. */
+  .cp-qr{display:flex; gap:14px; align-items:center; background:#1f1f22; border:1px solid #3d3d44;
+    border-radius:14px; padding:12px}
+  .cp-qrcard{width:112px; height:112px; flex:none; background:#fff; border-radius:10px; padding:7px}
+  .cp-qrcard img{display:block; width:100%; height:100%; image-rendering:pixelated}
+  .cp-qr .cp-sub{margin:0; font-size:12px; line-height:1.45}
+  .cp-qr .cp-copy{margin-top:9px; padding:7px 13px}
+  .cp-switch{position:relative; width:46px; height:28px; flex:none; border-radius:999px;
+    background:#4a4a52; border:0; cursor:pointer; transition:background .2s}
+  .cp-switch::after{content:""; position:absolute; top:3px; left:3px; width:22px; height:22px;
+    border-radius:50%; background:#fff; transition:transform .2s}
+  .cp-switch.on{background:var(--good)}
+  .cp-switch.on::after{transform:translateX(18px)}
+  input[type=range]{width:100%; accent-color:var(--brand)}
+  .cp-note{font-size:12px; color:var(--faint); line-height:1.55; border-top:1px solid #3d3d44;
+    padding-top:16px; margin-top:auto}
+  .cp-note b{color:#a09c94}
+  .cp-wait{position:absolute; inset:0; display:grid; place-items:center; color:var(--muted);
+    font-size:16px; text-align:center; padding:30px}
+</style>
+</head>
+<body>
+
+<div class="cp-status" id="statusbar">
+  <span class="cp-wordmark" id="wordmark">Tellie<i>.</i></span>
+  <span class="cp-dot" id="statusdot"></span>
+  <span class="cp-live" id="statuslive">LIVE</span>
+  <span class="cp-modetag" id="modetag">&middot; scrolling by hand</span>
+  <span class="cp-sp"></span>
+  <!-- Three-way view toggle: Status (the chin), Checklist (the key points), and
+       Prompter (the full script). Names sit under each glyph so it reads on
+       touch, where the old hover tooltip never showed. Fixed and centered, the
+       same on all three views, so it never jumps when you switch. Steve. -->
+  <div class="cp-modes" role="tablist" aria-label="View">
+    <a class="cp-mode" id="mode-status" href="#" aria-label="Status">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h3l2.5 7 5-14 2.5 7h5"/></svg><span class="cp-name">Status</span></a>
+    <a class="cp-mode" id="mode-outline" href="#" aria-label="Checklist">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M3.5 6l1 1 1.6-1.8M3.5 12l1 1 1.6-1.8M3.5 18l1 1 1.6-1.8"/></svg><span class="cp-name">Checklist</span></a>
+    <a class="cp-mode on" id="mode-prompter" href="#" aria-label="Prompter" aria-current="page">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 11h16M4 16h10"/></svg><span class="cp-name">Prompter</span></a>
+    <a class="cp-mode both" id="mode-both" href="#" aria-label="Both, side by side">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M12 5v14"/></svg><span class="cp-name">Both</span></a>
+  </div>
+  <span class="cp-sp"></span>
+  <button class="cp-gear" id="gear" aria-label="Settings and take controls">&#9881;</button>
+</div>
+<div class="cp-recon" id="recon">Connection lost. Waiting for your Mac&hellip;</div>
+
+<div class="cp-mirrorable" id="mirrorable">
+  <div class="cp-frame" id="frame">
+    <div class="cp-scroll centered" id="scroll"></div>
+  </div>
+  <div class="cp-macmark" id="macmark"></div>
+  <div class="sh-runway" data-runway><svg class="warn" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.2 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.2a2 2 0 0 0-3.4 0z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg><span class="msg">Running short. <b data-runway-name></b> is still ahead and you will not reach it in time.</span><span class="jump">Jump there</span></div>
+  <div class="cp-steprow" id="steprow"><span class="lbl" id="stepchip"></span><span class="sp"></span><button id="fullbtn" aria-pressed="false" title="Show the whole script on this screen">Full script</button></div>
+  <div class="cp-chin">
+    <span class="cp-pips" id="pips"></span>
+    <span class="cp-count num" id="count"></span>
+    <span class="cp-navlabel" id="navlabel" role="button" aria-label="Open the navigator"></span>
+    <span class="cp-time num" id="time"></span>
+  </div>
+</div>
+<div class="cp-navpop" id="navpop"></div>
+<div class="cp-peekpill" id="peekpill" aria-live="polite">Peeking &middot; following resumes when you stop</div>
+<div class="cp-holdpill" id="holdpill" role="button" aria-live="polite"><span>Holding here</span><span class="back"><svg id="holdarrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M6 13l6 6 6-6"/></svg>Follow the Mac</span></div>
+
+<div class="cp-scrim" id="scrim"></div>
+<div class="cp-drawer" id="drawer">
+  <button class="cp-dclose" id="dclose" aria-label="Close settings">&times;</button>
+  <h3 class="cp-dh">Controls<small>Play and restart steer the take on your Mac. Text, column, and font live on this device.</small></h3>
+  <div>
+    <div class="cp-lab">Steer the take</div>
+    <div class="cp-takerow">
+      <!-- Same order as the prompter's bar: mic, play, restart (Steve, 2026-09-07). -->
+      <button class="cp-tbtn cp-mic" id="ctl-voice" aria-label="Voice Follow on or off"><svg class="mic-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/></svg><svg class="mic-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v4M8 6.5v11M12 3v18M16 6.5v11M20 10v4"/></svg></button>
+      <button class="cp-tbtn cp-play" id="ctl-play" aria-label="Play or pause"><svg class="play-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg><svg class="pause-icon" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4.5" width="4" height="15" rx="1"/><rect x="14" y="4.5" width="4" height="15" rx="1"/></svg></button>
+      <button class="cp-tbtn cp-reset" id="ctl-reset" aria-label="Start the take over"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v5h5"/><path d="M3.05 13A9 9 0 1 0 6 5.3L3 8"/></svg></button>
+    </div>
+  </div>
+  <div>
+    <div class="cp-lab">Text size</div>
+    <!-- Up to 3x so an iPad reads from across a room. Steve, 2026-08-30. -->
+    <input type="range" id="fs" min="70" max="300" value="100" step="5">
+  </div>
+  <div>
+    <div class="cp-lab">Column width</div>
+    <input type="range" id="colw" min="35" max="100" value="100" step="5">
+    <div class="cp-sub" style="margin-top:5px">Full on the right. Drag left for a tighter column over the lens; the rest of the screen stays black.</div>
+  </div>
+  <div>
+    <div class="cp-lab" style="margin-bottom:8px">Font</div>
+    <div class="cp-seg" id="fontseg">
+      <button data-font="sans">Sans serif</button>
+      <button data-font="serif">Serif</button>
+    </div>
+  </div>
+  <!-- Alignment (1.7): the same Left | Centered pill as the Mac's Settings,
+       replacing the "Centered text" switch, in the order word processors use. -->
+  <div>
+    <div class="cp-lab" style="margin-bottom:8px">Alignment</div>
+    <div class="cp-seg" id="alignseg">
+      <button data-align="left">Left</button>
+      <button data-align="center" class="on">Centered</button>
+    </div>
+    <div class="cp-sub" style="margin-top:7px">Font and alignment start on your Mac's settings.</div>
+  </div>
+  <div class="cp-row">
+    <div><div class="cp-lab">All caps</div></div>
+    <button class="cp-switch" id="caps" role="switch" aria-checked="false" aria-label="All caps"></button>
+  </div>
+  <div class="cp-row">
+    <div>
+      <div class="cp-lab">Mirror for a beam-splitter</div>
+      <div class="cp-sub">Flips the script so it reads correctly in the glass.</div>
+    </div>
+    <button class="cp-switch" id="mirror" role="switch" aria-checked="false" aria-label="Mirror"></button>
+  </div>
+  <div class="cp-row">
+    <div>
+      <div class="cp-lab">Keep the screen awake</div>
+      <div class="cp-sub" id="wakestatus">On while following.</div>
+    </div>
+    <button class="cp-switch on" id="wake" role="switch" aria-checked="true" aria-label="Keep awake"></button>
+  </div>
+  <div>
+    <div class="cp-lab" style="margin-bottom:8px">Open on another device</div>
+    <div class="cp-qr">
+      <div class="cp-qrcard"><img id="qrimg" alt="Companion QR code"></div>
+      <div>
+        <div class="cp-sub">Scan with your iPad or iPhone camera. Same Wi-Fi as this Mac.</div>
+        <button class="cp-copy" id="copylink" type="button">Copy link</button>
+      </div>
+    </div>
+  </div>
+  <div class="cp-row">
+    <div>
+      <div class="cp-lab">What is this?</div>
+      <div class="cp-sub">See the Companion intro again.</div>
+    </div>
+    <a class="cp-copy" id="showintro" href="#">Show</a>
+  </div>
+  <p class="cp-note"><b>Never leaves your devices.</b> The script and the take travel only between this device and your Mac, over your own network. Nothing touches a server.</p>
+</div>
+
+<script>
+(function(){
+'use strict';
+
+/* Injected by CompanionServer when it serves this file:
+   {script, name, mac, font: "sans"|"serif"|"dyslexic", caps, chars, rev} */
+var BOOT = /*__BOOT__*/null;
+if (!BOOT){ document.body.innerHTML = '<div class="cp-wait">Waiting for Tellie. Reload this page.</div>'; return; }
+
+var params = new URLSearchParams(location.search);
+var k = params.get('k') || '';
+var W = params.get('w') || '';
+/* Pair once per session: remember the write token so toggling out to Status or
+   Outline and back into Prompter never re-asks for the 3-digit code. The token
+   dies with the Mac's server (regenerated each start), so a stale one just
+   falls back to pairing. Steve, 2026-08-28. */
+try { if (W) { sessionStorage.setItem('companionW', W); } else { W = sessionStorage.getItem('companionW') || ''; } } catch(e){}
+/* the steering verbs: paired writes to the Mac. Fire-and-forget; the next
+   state poll shows the result, so the display never double-updates. */
+function doVerb(q){ fetch('/do?k='+encodeURIComponent(k)+'&w='+encodeURIComponent(W)+'&'+q,{cache:'no-store'}).catch(function(){}); }
+// View toggle. Prompter carries the write token (from URL or this session) so
+// it re-enters directly once paired; Status/Outline are code-free.
+document.getElementById('mode-status').href = '/?k=' + encodeURIComponent(k);
+document.getElementById('mode-outline').href = '/checklist?k=' + encodeURIComponent(k);
+document.getElementById('mode-prompter').href = '/prompter?k=' + encodeURIComponent(k) + (W ? '&w=' + encodeURIComponent(W) : '');
+document.getElementById('showintro').href = '/intro?k=' + encodeURIComponent(k);
+/* Side by side: on a wide screen (an unfolded phone, an iPad held sideways,
+   a stretched window) Companion opens Both, Status or Checklist beside the
+   Prompter. Picking one view on a wide screen sticks until you pick Both
+   again. Steve, 2026-11-01. */
+(function(){
+  if (self !== top) return;
+  var wide = matchMedia('(min-width:760px) and (min-height:560px) and (min-aspect-ratio:9/10)');
+  var both = document.getElementById('mode-both');
+  function store(key, v){ try{ if(v) localStorage.setItem(key, v); return localStorage.getItem(key); }catch(e){ return null; } }
+  both.href = '/both?k=' + encodeURIComponent(k) + '&left=' + (store('companionLeft') === 'status' ? 'status' : 'checklist');
+  both.addEventListener('click', function(){ store('companionWide', 'both'); });
+  ['mode-status','mode-outline','mode-prompter'].forEach(function(id){
+    document.getElementById(id).addEventListener('click', function(){ if (wide.matches) store('companionWide', 'single'); });
+  });
+  // resize too: not every browser fires the query's change event on a fold
+  var going = false;
+  function check(){ if (!going && wide.matches && store('companionWide') !== 'single'){ going = true; location.replace(both.href); } }
+  check(); wide.addEventListener('change', check); addEventListener('resize', check);
+})();
+
+/* ============ parse: the same Stagehand rules as the /help engine ============ */
+function parse(text){
+  var lines = String(text).replace(/\r/g,'').split('\n');
+  /* First pass, mirroring the app's titleSectionOffset EXACTLY: the first
+     heading is the document TITLE only when it is a plain level-1 `#` and
+     every later heading is deeper (##+). A script that uses `#` AS its
+     sections (another `#` appears later) keeps every section. The old
+     single-pass rule crowned the first `#` a title unconditionally and then
+     dropped its body, which ate the entire first section of `#`-sectioned
+     scripts (Steve, 2026-08-17). */
+  var heads = [];
+  lines.forEach(function(line){
+    var m = line.match(/^(#{1,6})\s*(!?)\s*(.+?)\s*$/);
+    if (m) heads.push({level:m[1].length, bang:m[2]==='!'});
+  });
+  var titled = heads.length > 1 && heads[0].level===1 && !heads[0].bang
+    && heads.slice(1).every(function(h){ return h.level > 1; });
+  var model = {minutes:null, title:null, preamble:'', sections:[]}, cur=null, seenHead=false;
+  lines.forEach(function(line){
+    var mMin = line.match(/^\s*minutes:\s*(\d+)\s*$/i);
+    if (mMin && !cur){ model.minutes = parseInt(mMin[1],10); return; }
+    var mH = line.match(/^(#{1,6})\s*(!?)\s*(.+?)\s*$/);
+    if (mH){
+      var bang=mH[2]==='!', title=mH[3];
+      if (!seenHead && titled){ seenHead=true; model.title=title; return; }
+      seenHead=true;
+      cur = {title:title, must:bang, key:null, body:''};
+      model.sections.push(cur); return;
+    }
+    /* `> note:` is a Rehearsal Magic note: eyes only, shown nowhere outside
+       rehearsal. Dropped exactly as ScriptParser drops it on the Mac, or every
+       later word index would be off by its length. Only the `>` form. */
+    if (/^\s*>\s*note\s*:/i.test(line)) return;
+    var mKey = line.match(/^\s*>?\s*key\s*:\s*(.+?)\s*$/i);
+    if (mKey && cur){ cur.keyRaw = mKey[1].trim(); cur.key = mKey[1].split(',')[0].trim(); return; }
+    /* lines keep their breaks: each one is its own paragraph on the Mac, so it
+       is here too (bodyInto turns the \n into a paragraph gap). Joining them
+       with a space ran a whole section into one block (Shaun's training
+       script, Steve 2026-11-19). Word order and count are unchanged. */
+    if (cur){ if (line.trim()) cur.body += (cur.body?'\n':'') + line.trim(); }
+    /* body before the first section heading (under the title, or at the very
+       top): the Mac renders it, so we must too, or every later word index is
+       off by its length */
+    else if (line.trim()){ model.preamble += (model.preamble?'\n':'') + line.trim(); }
+  });
+  model.sections.forEach(function(s){ s.tracked = s.must || !!s.key; });
+  /* a plain script with no headings still renders: one untitled section
+     holding every paragraph (the preamble caught them), exactly as the Mac
+     shows it */
+  if (!model.sections.length && model.preamble){
+    model.sections.push({title:'', must:false, key:null, tracked:false, body:model.preamble});
+    model.preamble='';
+  }
+  return model;
+}
+var model = parse(BOOT.script);
+
+/* ============ render ============
+   Everything the Mac renders, rendered here the same way: the minutes: line
+   and key lines in dim mono, the document title big and orange, headings,
+   bodies. EVERY rendered word becomes a span in `allWords` (document order),
+   mirroring how the app builds scriptWords, so the Mac's live word index can
+   land directly on the matching span. */
+var scrollEl = document.getElementById('scroll');
+var sectionEls = [];      /* {root,h,b,words:[span]} per section (heading+key+body) */
+var allWords = [];        /* every word span in document order */
+/* key lines render but their words are NOT counted: the Mac's matcher
+   excludes key lines from scriptWords (verified live: wordCount omitted
+   exactly the key-line words), so the backlight can never land on one */
+function textInto(el, text){ el.appendChild(document.createTextNode(String(text))); }
+/* Body text, mirroring the Mac renderer: an inline `[cue]` (brackets holding a
+   letter, not a markdown link) renders pale-yellow italic and is NOT a word;
+   `**bold**` / `*italic*` / `***both***` markers are dropped and style the words inside.
+   MIRRORS PrompterView.ScriptRenderer.inlineCuePattern. */
+var CUE_RE=/\[[^\[\]\n]*[^\s\[\]][^\[\]\n]*\](?!\()/gu;
+function bodyInto(el, text){
+  var out=[], t=String(text), last=0, m, bold=false, ital=false;
+  function words(chunk){
+    chunk.split(/(\s+)/).forEach(function(tok){
+      if (!tok) return;
+      if (/^\s+$/.test(tok)){
+        if (/\n/.test(tok)){ var br=document.createElement('span'); br.className='cp-pbr'; el.appendChild(br); }
+        else { var spc=document.createElement('span'); spc.className='cp-t'; spc.textContent=' '; el.appendChild(spc); }
+        return;
+      }
+      var w=tok;
+      /* an opening marker, after any leading punctuation: "(**big" */
+      var mo=w.match(/^([^\p{L}\p{N}*]*)(\*\*\*|\*\*|\*)(?=[^*])/u);
+      if (mo){ if (mo[2]!=='*') bold=true; if (mo[2]!=='**') ital=true; w=mo[1]+w.slice(mo[0].length); }
+      var isB=bold, isI=ital;
+      /* a closing marker, before any trailing punctuation: "idea**," */
+      var mc=w.match(/^(.*?[^*])(\*\*\*|\*\*|\*)([^\p{L}\p{N}*]*)$/u);
+      if (mc){ if (mc[2]!=='*') bold=false; if (mc[2]!=='**') ital=false; w=mc[1]+mc[3]; }
+      var got=wordsIntoRaw(el, w);
+      got.forEach(function(sp){ if(isB) sp.classList.add('b'); if(isI) sp.classList.add('i'); });
+      out=out.concat(got);
+    });
+  }
+  CUE_RE.lastIndex=0;
+  while ((m=CUE_RE.exec(t))){
+    words(t.slice(last, m.index));
+    var c=document.createElement('span'); c.className='cp-cue'; c.textContent=m[0];
+    el.appendChild(c); last=m.index+m[0].length;
+  }
+  words(t.slice(last));
+  return out;
+}
+/* one already-trimmed token, split into words EXACTLY the way the Mac does:
+   every run of ScriptRenderer.wordPattern ([\p{L}\p{N}'\-]+, plus a curly apostrophe between letters) is one word, the
+   rest renders as plain text. A token like "1.500", "$97,000" or "pan/dulce" is
+   TWO words on the Mac; counting it as one left Companion's list short, the
+   counts stopped matching, and the backlight fell back to a guess for the whole
+   show (Maria's live webinar script, 2026-11-20). MIRRORS wordPattern: change
+   one, change both. */
+var MAC_WORD_RE=/(?=[\p{L}\p{N}'\-]*[\p{L}\p{N}])[\p{L}\p{N}'\-]+(?:[\u2019\u02BC][\p{L}\p{N}'\-]+)*/gu;   // as on the Mac: a curly apostrophe between letters stays in the word, and a lone " - " dash is not a word
+function wordsIntoRaw(el, w){
+  if (!w) return [];
+  var out=[], last=0, m;
+  MAC_WORD_RE.lastIndex=0;
+  while ((m=MAC_WORD_RE.exec(w))){
+    if (m.index>last){ var t1=document.createElement('span'); t1.className='cp-t'; t1.textContent=w.slice(last, m.index); el.appendChild(t1); }
+    var sp=document.createElement('span'); sp.className='cp-w'; sp.textContent=m[0];
+    el.appendChild(sp); allWords.push(sp); out.push(sp);
+    last=m.index+m[0].length;
+  }
+  if (last<w.length){ var t2=document.createElement('span'); t2.className='cp-t'; t2.textContent=w.slice(last); el.appendChild(t2); }
+  return out;
+}
+if (model.minutes!=null){
+  var mn=document.createElement('div'); mn.className='cp-min';
+  textInto(mn, 'minutes: '+model.minutes);   /* front matter: not spoken */
+  scrollEl.appendChild(mn);
+}
+if (model.title){
+  var tt=document.createElement('h1'); tt.className='cp-title';
+  textInto(tt, model.title);                 /* a label, not spoken */
+  scrollEl.appendChild(tt);
+}
+/* body under the title (or above the first heading): rendered and word-
+   counted like any body, but NOT a section row, so our section list stays
+   one-to-one with the server's */
+if (model.preamble){
+  var pre=document.createElement('p'); pre.className='cp-body';
+  bodyInto(pre, model.preamble);
+  scrollEl.appendChild(pre);
+}
+model.sections.forEach(function(s){
+  var sec=document.createElement('div'); sec.className='cp-sec';
+  var h=document.createElement('h2'); h.className='cp-h';
+  if (!s.title) h.style.display='none';
+  textInto(h, s.title); var sw=[];           /* headings are labels: not counted, like the Mac */
+  sec.appendChild(h);
+  if (s.keyRaw){
+    var kl=document.createElement('div'); kl.className='cp-key';
+    textInto(kl, 'key · '+s.keyRaw);
+    sec.appendChild(kl);
+  }
+  var b=document.createElement('p'); b.className='cp-body'+(s.must?' mc':'');
+  sw=sw.concat(bodyInto(b, s.body||''));
+  sec.appendChild(b); scrollEl.appendChild(sec);
+  sectionEls.push({root:sec, h:h, b:b, words:sw});
+});
+/* First Words (By Heart): each sentence's first four words, one line each.
+   A sentence starts after . ! ? or a paragraph break, the way the Mac cuts it.
+   A list label opening a paragraph ("4.", "4)", "b.") stays on its
+   sentence's line and isn't one of the four words, as on the Mac. */
+(function(){
+  var sentence=[], counted=0, labelNext=false;
+  function keep(nodes){ nodes.forEach(function(t){ t.classList.add('fwk'); }); }
+  function textAfter(sp){
+    var t='', node=sp.nextSibling;
+    while (node && !(node.classList && node.classList.contains('cp-w'))){
+      if (node.nodeType===3 || (node.classList && node.classList.contains('cp-t'))) t+=node.textContent;
+      node=node.nextSibling;
+    }
+    return t;
+  }
+  function close(){
+    if (!sentence.length) return;
+    sentence[0].classList.add('fws');
+    var shown=sentence.filter(function(w){ return w.classList.contains('fwh'); });
+    if (sentence.length>shown.length) shown[shown.length-1].classList.add('fwe');
+    sentence=[]; counted=0;
+  }
+  allWords.forEach(function(sp, i){
+    var start=i===0, para=i===0, between=[];
+    if (!start){
+      var prev=allWords[i-1];
+      if (prev.closest('.cp-body')!==sp.closest('.cp-body')){ start=true; para=true; }
+      else {
+        var node=prev.nextSibling, gap='';
+        while (node && node!==sp){
+          if (node.nodeType===3) gap+=node.textContent;
+          else if (node.classList && node.classList.contains('cp-pbr')){ gap+='\n'; para=true; }
+          else if (node.classList && node.classList.contains('cp-t')){ gap+=node.textContent; between.push(node); }
+          node=node.nextSibling;
+        }
+        if (/[.!?]|\n/.test(gap)) start=true;
+      }
+    }
+    if (labelNext){ start=false; labelNext=false; keep(between); between=[]; }
+    if (start) close();
+    if (para && /^(\d{1,3}|[A-Za-z])$/.test(sp.textContent) && /^[.)]\s/.test(textAfter(sp))){
+      sp.classList.add('fwh'); sentence.push(sp); labelNext=true; return;
+    }
+    if (counted<4){
+      sp.classList.add('fwh');
+      if (counted>0) keep(between);
+      counted++;
+    }
+    sentence.push(sp);
+  });
+  close();
+})();
+var preEl=scrollEl.querySelector(':scope > .cp-body');
+var fullScript=false, lastStep=null;
+document.getElementById('fullbtn').addEventListener('click', function(){
+  fullScript=!fullScript; this.setAttribute('aria-pressed', String(fullScript)); applyState();
+});
+
+var CHECK='<svg viewBox="0 0 14 14" fill="none" stroke="#34d15c" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.6 7.4 L5.5 10.3 L11.2 3.9"/></svg>';
+function ring(c){ return '<svg viewBox="0 0 14 14"><circle cx="7" cy="7" r="5.1" fill="none" stroke="'+c+'" stroke-width="1.8"/></svg>'; }
+function fill(c){ return '<svg viewBox="0 0 14 14"><circle cx="7" cy="7" r="5.6" fill="'+c+'"/></svg>'; }
+
+var pipsEl=document.getElementById('pips'), countEl=document.getElementById('count'),
+    navEl=document.getElementById('navlabel'), timeEl=document.getElementById('time'),
+    frameEl=document.getElementById('frame'),
+    runwayEl=document.querySelector('[data-runway]'),
+    runwayName=document.querySelector('[data-runway-name]');
+
+function fmtChin(sec){ sec=Math.max(0,Math.round(sec)); var m=Math.floor(sec/60), r=sec%60;
+  return m>0 ? m+'m'+(r<10?'0'+r:r)+'s' : r+'s'; }
+
+/* eased scroll toward the Mac's reported position */
+var targetY=0, curY=0;
+/* where the Mac's read line is, in our scroll coords, even while peeking */
+var macY=null;
+(function ease(){
+  curY += (targetY-curY)*0.10;
+  if (Math.abs(targetY-curY)<0.4) curY=targetY;
+  scrollEl.style.transform='translateY('+(-curY)+'px)';
+  placeMacMark();
+  requestAnimationFrame(ease);
+})();
+
+/* ============ live state from the Mac ============ */
+var st=null, lastRx=0, litSpan=null;
+
+function serverSections(){ return (st && st.sections) ? st.sections : []; }
+
+/* the server's section list and ours should line up one-to-one; if the app
+   dropped a leading document title, our parse dropped it too. If the counts
+   ever disagree, we render by index up to the shorter list and nothing breaks. */
+function applyState(){
+  if (!st) return;
+  document.getElementById('statusbar').classList.toggle('rec', !!st.recordable);
+  /* By Heart: follow the Mac's step, section by section, unless this screen
+     asked for the full script. Leaving the mode resets that ask. */
+  var step = st.step || null;
+  if (!step && lastStep){ fullScript=false; document.getElementById('fullbtn').setAttribute('aria-pressed','false'); }
+  lastStep = step;
+  document.documentElement.classList.toggle('stepping', !!step);
+  var chipEl=document.getElementById('stepchip'); chipEl.textContent='';
+  if (step){ chipEl.appendChild(document.createTextNode(st.stepLabel || '')); var by=document.createElement('i'); by.textContent='  \u00b7  By Heart'; chipEl.appendChild(by); }
+  function stepClass(el, k){ el.classList.toggle('st-fw', !fullScript && k==='firstWords'); el.classList.toggle('st-mem', !fullScript && k==='memory'); }
+  if (preEl) stepClass(preEl, step);   /* body above the first heading */
+  var glowOn = st.glow && st.wordCount>0 && st.wordCount===allWords.length;
+  allWords.forEach(function(sp, wi){ sp.classList.toggle('glow', !!glowOn && wi>=st.glow[0] && wi<st.glow[1]); });
+  var srv=serverSections(), n=Math.min(srv.length, sectionEls.length);
+  var curIdx=-1, warnedIdx=-1;
+  for (var i=0;i<n;i++){
+    var s=model.sections[i], el=sectionEls[i], v=srv[i];
+    /* the app's rules: a must-cover BODY tints green when credited, but its
+       heading stays orange. Only a standard section with a key mark greens
+       its heading (with the check in the pips). */
+    if (v.mustCover) el.b.classList.toggle('covered', !!v.done);
+    stepClass(el.root, step ? (v.step || step) : null);
+    el.h.classList.toggle('said', !!(v.keyPoint && !v.mustCover && v.done));
+    if (v.current) curIdx=i;
+    if (v.atRisk && warnedIdx<0) warnedIdx=i;
+  }
+  /* chin pips: tracked sections only, same vocabulary as the app */
+  var tracked=[]; for (var j=0;j<n;j++){ var vv=srv[j]; if (vv.mustCover||vv.keyPoint) tracked.push(j); }
+  while (pipsEl.children.length<tracked.length) pipsEl.appendChild(document.createElement('span'));
+  while (pipsEl.children.length>tracked.length) pipsEl.removeChild(pipsEl.lastChild);
+  tracked.forEach(function(si,kk){
+    var v=srv[si], el=pipsEl.children[kk]; el.className='cp-pip'; el.dataset.sec=si;
+    if (v.mustCover) el.innerHTML = v.done ? fill('#34d15c') : (v.atRisk ? ring('#ff453a') : ring('#ff9f0a'));
+    else             el.innerHTML = v.done ? CHECK : ring('#5d5a54');
+  });
+  var mc=st.mustCover||{};
+  countEl.textContent = (mc.of!=null) ? (mc.done+'/'+mc.of) : '';
+  navEl.textContent = curIdx>=0 && model.sections[curIdx] ? model.sections[curIdx].title
+                    : (st.script || '');
+  if (st.timeLeft!=null){
+    /* always "left", matching the Mac's chin; red only when a minutes:
+       budget is running low, so an unbudgeted finish doesn't flash */
+    timeEl.textContent = fmtChin(st.timeLeft)+' left';
+    timeEl.classList.toggle('low', !!st.isSlot && st.timeLeft<30);
+  } else timeEl.textContent='';
+  /* runway banner: the exact /help engine banner, fed by the app's own
+     at-risk signal ("Show me" peeks this view; it never drives the Mac) */
+  if (warnedIdx>=0 && model.sections[warnedIdx]){
+    runwayName.textContent = model.sections[warnedIdx].title;
+    runwayEl.classList.add('on'); runwayEl.dataset.warned=warnedIdx;
+  } else runwayEl.classList.remove('on');
+
+  /* word backlight + scroll target. The Mac's word index lives in ITS
+     scriptWords. Our word list is built from the same rendered text in the
+     same order, so when the counts agree we index DIRECTLY (exact parity
+     with the Mac's own highlight). If tokenization ever disagrees, we fall
+     back to mapping by section fraction through the ranges the Mac sends. */
+  var lit=null;
+  var following = st.listening || st.playing;
+  if (following && st.hlOn!==false && typeof st.word==='number' && st.word>=0){
+    if (st.wordCount>0 && st.wordCount===allWords.length){
+      lit = allWords[Math.min(st.word, allWords.length-1)] || null;
+    } else if (st.sectionWordStarts && st.sectionWordStarts.length){
+      /* sectionWordStarts marks each HEADING's first word; a section runs
+         from its start to the next section's start (verified live: the
+         Ends array is just the heading's own extent) */
+      var starts=st.sectionWordStarts, sIdx=-1;
+      for (var q=0;q<starts.length;q++){ if (st.word>=starts[q]) sIdx=q; }
+      var shift=starts.length - sectionEls.length;
+      var mine=sIdx-shift;
+      if (sIdx>=0 && mine>=0 && mine<sectionEls.length){
+        var sEnd=(sIdx+1<starts.length)?starts[sIdx+1]:(st.wordCount||starts[sIdx]+1);
+        var span=Math.max(1, sEnd-starts[sIdx]);
+        var frac=(st.word-starts[sIdx])/span;
+        var wl=sectionEls[mine].words;
+        if (wl.length) lit=wl[Math.max(0,Math.min(wl.length-1,Math.round(frac*(wl.length-1))))];
+      }
+    }
+  }
+  if (litSpan && litSpan!==lit) litSpan.classList.remove('cur');
+  if (lit){ lit.classList.add('cur'); litSpan=lit; }
+  var anchor=lit;
+  if (anchor && !anchor.offsetParent){
+    for (var ai=allWords.indexOf(anchor); ai>=0; ai--){ if (allWords[ai].offsetParent){ anchor=allWords[ai]; break; } }
+  }
+  if (anchor && anchor.offsetParent) macY=Math.max(0, anchor.offsetTop - frameEl.clientHeight*0.38);
+  else if (st.words && st.words.of>0){
+    /* no live word (paused, or highlight off): follow the Mac's scroll */
+    var f=st.words.at/st.words.of;
+    macY=Math.max(0,(scrollEl.scrollHeight - frameEl.clientHeight)*f);
+  }
+  if (!peek.on && macY!=null) targetY=macY;
+  /* Voice Follow turned on or off mid-peek: listening ends a hold (the Mac
+     knows where the speaker is again); not listening turns a peek into a hold */
+  if (peek.on) showPeek();
+  if (st.listening) everListened=true;
+  modeTag.classList.toggle('on', everListened && !st.listening);
+  playBtn.classList.toggle('playing', !!st.playing);
+  voiceBtn.classList.toggle('on', !!st.listening);
+  /* live appearance from the Mac (applies only when the Mac's setting changes) */
+  applyAppearance(st.font, st.caps, st.centered);
+}
+
+/* centered: the Mac's Alignment (1.7). Older Macs don't send it: centered. */
+var lastFont=BOOT.font, lastCaps=BOOT.caps, lastCentered=(BOOT.centered!==false);
+function setFont(f){
+  scrollEl.classList.toggle('serif', f==='serif');
+  scrollEl.classList.toggle('dyslexic', f==='dyslexic');
+  var seg=document.getElementById('fontseg');
+  seg.querySelectorAll('button').forEach(function(b){
+    b.classList.toggle('on', b.dataset.font===(f==='dyslexic'?'sans':f));
+  });
+}
+function setCaps(c){
+  scrollEl.classList.toggle('caps', !!c);
+  var b=document.getElementById('caps');
+  b.classList.toggle('on', !!c); b.setAttribute('aria-checked', !!c);
+}
+function setCentered(c){
+  scrollEl.classList.toggle('centered', !!c);
+  document.querySelectorAll('#alignseg button').forEach(function(b){
+    b.classList.toggle('on', b.dataset.align===(c?'center':'left'));
+  });
+}
+function applyAppearance(font, caps, centered){
+  if (font && font!==lastFont){ lastFont=font; setFont(font); }
+  if (caps!=null && caps!==lastCaps){ lastCaps=caps; setCaps(caps); }
+  if (centered!=null && centered!==lastCentered){ lastCentered=centered; setCentered(centered); }
+}
+setFont(BOOT.font||'sans'); setCaps(!!BOOT.caps); setCentered(lastCentered);
+
+/* ============ polling ============ */
+var reconEl=document.getElementById('recon'), dotEl=document.getElementById('statusdot'),
+    liveEl=document.getElementById('statuslive');
+function setConnected(on){
+  reconEl.classList.toggle('on', !on);
+  dotEl.style.background = on ? '#34d15c' : '#ff9f0a';
+  dotEl.style.boxShadow  = on ? '0 0 6px rgba(52,209,92,.7)' : '0 0 6px rgba(255,159,10,.7)';
+  liveEl.textContent = on ? 'LIVE' : 'RECONNECTING';
+}
+async function tick(){
+  try{
+    var r=await fetch('/state?k='+encodeURIComponent(k),{cache:'no-store'});
+    if(!r.ok) throw 0;
+    st=await r.json(); lastRx=Date.now();
+    /* a different script arrived on the Mac: reload to pick it up */
+    if ((st.script && BOOT.name && st.script!==BOOT.name) ||
+        (typeof st.chars==='number' && BOOT.chars && st.chars!==BOOT.chars) ||
+        (st.rev && BOOT.rev && st.rev!==BOOT.rev)){
+      location.reload(); return;
+    }
+    setConnected(true); applyState();
+  }catch(e){ if (Date.now()-lastRx>1600) setConnected(false); }
+}
+/* 250ms: at ~4 words/second of speech, a 500ms poll left the highlight
+   visibly one word behind at sentence ends (Steve, 2026-08-16). Halving
+   the interval halves our added staleness; the real fix, if it ever
+   matters more, is a push channel (SSE) instead of polling. */
+tick(); setInterval(tick, 250);
+
+/* ============ the Navigator: peek locally, never drive the Mac ============ */
+var peek={on:false}, peekIdle=null;
+var navpop=document.getElementById('navpop'), peekpill=document.getElementById('peekpill');
+/* Auto-resume following 3s after the last peek scroll/jump. No "tap to resume"
+   button any more (Steve, 2026-08-30): the pill is a passive indicator, and
+   Voice Follow picks back up on its own once you stop scrolling. */
+function bumpPeekIdle(){ clearTimeout(peekIdle); peekIdle=setTimeout(function(){ endPeek(); }, 3000); }
+/* With Voice Follow on, a peek ends on its own (bumpPeekIdle). With it off, the
+   Mac scrolls on its own clock, ahead of or behind the speaker, so the peek
+   HOLDS until you tap Follow the Mac (Maria, 2026-11-20). Mockup:
+   mockups/companion-hold. */
+function holding(){ return !(st && st.listening); }
+var holdpill=document.getElementById('holdpill'), holdArrow=document.getElementById('holdarrow'),
+    macMark=document.getElementById('macmark'), modeTag=document.getElementById('modetag'),
+    everListened=false;
+function showPeek(){
+  peek.on=true;
+  if (holding()){
+    if (!holdpill.classList.contains('on')){ clearTimeout(peekIdle); peekpill.classList.remove('on'); holdpill.classList.add('on'); }
+  } else if (holdpill.classList.contains('on')){
+    endPeek();      /* Voice Follow came back on: follow the speaker again */
+  } else if (!peekpill.classList.contains('on')){
+    peekpill.classList.add('on'); bumpPeekIdle();
+  }
+}
+/* a scroll or Navigator peek: shows the pill and, unless holding, restarts the 3s */
+function peekNow(){ var was=peek.on; showPeek(); if (!holding() && was) bumpPeekIdle(); }
+function placeMacMark(){
+  if (!macMark || !peek) return;   /* the ease loop starts before these exist */
+  var on = peek.on && holdpill.classList.contains('on') && macY!=null;
+  macMark.classList.toggle('on', on);
+  if (!on) return;
+  var read = frameEl.clientHeight*0.38;
+  var rel = macY - curY + read;   /* the Mac's read line, in px from the frame top */
+  macMark.style.top = Math.max(50, Math.min(frameEl.clientHeight-40, rel - 14))+'px';
+  var down = rel > read;
+  var want = down ? 'd' : 'u';
+  if (holdArrow.dataset.dir!==want){
+    holdArrow.dataset.dir=want;
+    holdArrow.innerHTML = down ? '<path d="M12 5v14M6 13l6 6 6-6"/>' : '<path d="M12 19V5M6 11l6-6 6 6"/>';
+  }
+}
+holdpill.addEventListener('click',function(ev){ ev.stopPropagation(); endPeek(); });
+function miniPip(i){
+  var srv=serverSections(); var v=srv[i]||{};
+  if (v.mustCover) return v.done ? fill('#34d15c') : (v.atRisk ? ring('#ff453a') : ring('#ff9f0a'));
+  if (v.keyPoint)  return v.done ? CHECK : ring('#5d5a54');
+  return '<svg viewBox="0 0 14 14"></svg>';
+}
+function currentIdx(){
+  var srv=serverSections();
+  for (var i=0;i<srv.length;i++) if (srv[i].current) return i;
+  return -1;
+}
+function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;'); }
+function buildNav(){
+  navpop.innerHTML='';
+  var cs=currentIdx();
+  model.sections.forEach(function(s,i){
+    var row=document.createElement('div');
+    row.className='cp-navrow'+(i===cs?' cur':'');
+    row.innerHTML='<span class="cp-pip">'+miniPip(i)+'</span><span>'+esc(s.title)+'</span>'+
+      (i===cs?'<span class="nv-check">&#10003;</span>':'');
+    row.addEventListener('click',function(ev){
+      ev.stopPropagation();
+      navpop.classList.remove('on');
+      var srv=serverSections();
+      if (srv[i] && srv[i].i!=null){
+        /* a real jump: the verb goes to the Mac, the Mac moves, and this
+           device follows its own feed to the new position */
+        endPeek();
+        doVerb('v=jump&s='+srv[i].i);
+        return;
+      }
+      if (i===cs){ endPeek(); return; }
+      peekTo(i);
+    });
+    navpop.appendChild(row);
+  });
+}
+function peekTo(i){
+  if (!sectionEls[i]) return;
+  targetY=Math.max(0, sectionEls[i].root.offsetTop - 24);
+  peekNow();
+}
+function endPeek(){ clearTimeout(peekIdle); peek.on=false; peekpill.classList.remove('on'); holdpill.classList.remove('on'); if (st) applyState(); }
+document.getElementById('navlabel').addEventListener('click',function(ev){
+  ev.stopPropagation();
+  if (navpop.classList.contains('on')){ navpop.classList.remove('on'); return; }
+  buildNav(); navpop.classList.add('on');
+});
+/* the Peeking pill is passive; following resumes on its own (bumpPeekIdle).
+   The Holding pill is the one button, for when the Mac isn't listening. */
+/* the chin pips are jump targets, like the Mac's: click one to move the take
+   there (paired write). Delegated so the 250ms rebuild never stacks handlers. */
+pipsEl.addEventListener('click',function(e){
+  var el=e.target.closest('.cp-pip'); if(!el||el.dataset.sec==null) return;
+  var srv=serverSections(), i=parseInt(el.dataset.sec,10);
+  if (srv[i] && srv[i].i!=null){ endPeek(); doVerb('v=jump&s='+srv[i].i); }
+});
+document.addEventListener('click',function(ev){
+  if (!navpop.contains(ev.target)) navpop.classList.remove('on');
+});
+/* the runway's "Show me" peeks at the at-risk section */
+var jbtn=document.querySelector('.sh-runway .jump');
+if (jbtn) jbtn.addEventListener('click',function(){
+  var w=parseInt(runwayEl.dataset.warned||'-1',10);
+  var srv=serverSections();
+  if (w>=0 && srv[w] && srv[w].i!=null){ endPeek(); doVerb('v=jump&s='+srv[w].i); }
+  else if (w>=0) peekTo(w);
+});
+
+/* ============ display drawer ============ */
+var drawer=document.getElementById('drawer'), scrim=document.getElementById('scrim');
+function drawerOpen(on){
+  // Fresh each open: the code follows the Mac's network name and port.
+  if (on) document.getElementById('qrimg').src = '/qr.png?k=' + encodeURIComponent(k) + '&t=' + Date.now();
+  drawer.classList.toggle('on',on); scrim.classList.toggle('on',on);
+}
+/* the side-by-side shell's gear opens these Controls over the right half */
+window.companionOpenControls = function(){ drawerOpen(!drawer.classList.contains('on')); };
+document.getElementById('gear').addEventListener('click',function(){ drawerOpen(true); });
+document.getElementById('dclose').addEventListener('click',function(){ drawerOpen(false); });
+scrim.addEventListener('click',function(){ drawerOpen(false); });
+document.getElementById('fs').addEventListener('input',function(){
+  document.documentElement.style.setProperty('--fs', this.value/100); if(st) applyState();
+});
+document.getElementById('colw').addEventListener('input',function(){
+  document.documentElement.style.setProperty('--col', this.value+'%'); if(st) applyState();
+});
+document.getElementById('fontseg').addEventListener('click',function(e){
+  var b=e.target.closest('button'); if(!b) return;
+  setFont(b.dataset.font);
+});
+document.getElementById('caps').addEventListener('click',function(){
+  setCaps(!this.classList.contains('on'));
+});
+document.getElementById('alignseg').addEventListener('click',function(e){
+  var b=e.target.closest('button'); if(!b) return;
+  setCentered(b.dataset.align==='center'); if(st) applyState();
+});
+document.getElementById('mirror').addEventListener('click',function(){
+  var on=!this.classList.contains('on');
+  this.classList.toggle('on',on); this.setAttribute('aria-checked',on);
+  document.getElementById('mirrorable').classList.toggle('mirror',on);
+});
+/* copy the LAN companion link (injected as BOOT.share) so a phone or iPad can
+   open it: the window hides the address bar, so there is nowhere to copy it
+   from otherwise. Falls back to a prompt when the clipboard is blocked (a
+   plain-http LAN page is not a secure context). Steve, 2026-08-28. */
+document.getElementById('copylink').addEventListener('click',function(){
+  var btn=this, url=BOOT.share||location.href;
+  function flash(t){ btn.textContent=t; setTimeout(function(){ btn.textContent='Copy link'; },1600); }
+  function legacy(){
+    try{ var ta=document.createElement('textarea'); ta.value=url; ta.style.position='fixed'; ta.style.opacity='0';
+      document.body.appendChild(ta); ta.select(); var ok=document.execCommand('copy'); document.body.removeChild(ta);
+      if(ok){ flash('Copied'); return; } }catch(e){}
+    window.prompt('Copy this companion link:', url);
+  }
+  if (navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(url).then(function(){ flash('Copied'); }).catch(legacy);
+  } else legacy();
+});
+
+/* paired steering: play/pause, start over, drag the script */
+var playBtn=document.getElementById('ctl-play');
+var voiceBtn=document.getElementById('ctl-voice');
+playBtn.addEventListener('click',function(){ doVerb('v=play'); });
+document.getElementById('ctl-reset').addEventListener('click',function(){ endPeek(); doVerb('v=restart'); });
+/* toggle Voice Follow on the Mac (start/stop listening), same as the mic key */
+voiceBtn.addEventListener('click',function(){ doVerb('v=voice'); });
+/* Drag scrolls THIS screen only. It is a LOCAL peek and never moves the Mac
+   (Steve, 2026-08-28): to move the take, tap a pip or the navigator. The
+   "Peeking" pill shows while you scroll; following resumes on its own 3s after
+   you stop (bumpPeekIdle), so there is no button to tap. Steve, 2026-08-30.
+   Except with Voice Follow off: then the scroll holds (showPeek). */
+(function(){
+  var dragging=false, startPy=0, startTy=0, moved=false;
+  frameEl.addEventListener('pointerdown',function(e){
+    dragging=true; moved=false; startPy=e.clientY; startTy=targetY;
+    try{ frameEl.setPointerCapture(e.pointerId); }catch(_){ }
+  });
+  frameEl.addEventListener('pointermove',function(e){
+    if (!dragging) return;
+    var dy=e.clientY-startPy;
+    if (Math.abs(dy)>8) moved=true;
+    var scrollable=Math.max(1, scrollEl.scrollHeight - frameEl.clientHeight);
+    if (moved){ peekNow(); targetY=Math.max(0, Math.min(scrollable, startTy-dy)); }
+  });
+  frameEl.addEventListener('pointerup',function(){ dragging=false; });
+})();
+
+/* wheel / trackpad scroll: same local peek as the drag. Moves this screen only,
+   never the Mac. Steve, 2026-08-28. */
+(function(){
+  frameEl.addEventListener('wheel',function(e){
+    e.preventDefault();
+    peekNow();
+    var scrollable=Math.max(1, scrollEl.scrollHeight - frameEl.clientHeight);
+    targetY=Math.max(0, Math.min(scrollable, targetY + e.deltaY));
+  }, {passive:false});
+})();
+
+/* wake lock: hold the screen open while following */
+var wakeLock=null, wakeBtn=document.getElementById('wake'), wakeStatus=document.getElementById('wakestatus');
+function acquireWake(){
+  if (!('wakeLock' in navigator)){ wakeStatus.textContent='Not supported in this browser.'; return; }
+  navigator.wakeLock.request('screen').then(function(wl){
+    wakeLock=wl; wakeStatus.textContent='On while following.';
+    wl.addEventListener('release',function(){ wakeLock=null; });
+  }).catch(function(){ wakeStatus.textContent='Tap the page once to enable.'; });
+}
+wakeBtn.addEventListener('click',function(){
+  var on=!this.classList.contains('on');
+  this.classList.toggle('on',on); this.setAttribute('aria-checked',on);
+  if (on) acquireWake();
+  else if (wakeLock){ wakeLock.release(); wakeStatus.textContent='Off. The screen may sleep mid-take.'; }
+});
+document.addEventListener('visibilitychange',function(){
+  if (document.visibilityState==='visible' && wakeBtn.classList.contains('on')) acquireWake();
+});
+acquireWake();
+document.addEventListener('pointerdown', function once(){
+  if (!wakeLock && wakeBtn.classList.contains('on')) acquireWake();
+  document.removeEventListener('pointerdown', once);
+});
+
+})();
+</script>
+</body>
+</html>

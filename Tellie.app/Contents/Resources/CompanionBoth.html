@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Tellie</title>
+<style>
+  /* ============================================================
+     Side by side (Steve, 2026-11-01): Status or Checklist on the left half,
+     the Prompter on the right, for a wide screen (an unfolded phone, an iPad
+     held sideways, a stretched window). One shell framing the two existing
+     views, same origin, so pairing, the wake lock and every live update work
+     exactly as they do full screen. Each framed view sees it is embedded and
+     drops its own toggle and gear; this bar owns them. The Prompter half asks
+     for the 3-digit code like always; Status and Checklist stay code-free.
+     ============================================================ */
+  :root{color-scheme:dark}
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  html,body{margin:0; height:100%; overflow:hidden; background:#000}
+  body{color:#fff; font-family:ui-rounded,"SF Pro Rounded",-apple-system,system-ui,sans-serif;
+    -webkit-user-select:none; user-select:none; -webkit-text-size-adjust:100%}
+  /* the same labeled toggle as the three views, plus Both, at the same spot */
+  .modes{display:flex; gap:2px; background:#1c1c1f; border-radius:10px; padding:3px;
+    position:fixed; top:calc(env(safe-area-inset-top) + 4px); left:50%; transform:translateX(-50%); z-index:50}
+  .mode{min-width:54px; padding:5px 7px 4px; border-radius:8px;
+    display:flex; flex-direction:column; align-items:center; gap:3px; color:#7d7a73; text-decoration:none}
+  .mode svg{width:17px; height:17px}
+  .name{font-size:10px; font-weight:700; letter-spacing:.01em; line-height:1}
+  .mode.on{background:#2c2c31; color:#fff}
+  .gear{position:fixed; top:calc(env(safe-area-inset-top) + 6px); right:16px; z-index:50;
+    width:34px; height:34px; border-radius:9px; border:0; background:#1c1c1f; color:#c9c5bd;
+    display:flex; align-items:center; justify-content:center; cursor:pointer}
+  .gear:active{background:#2a2a2f}
+  .gear svg{width:18px; height:18px}
+
+  /* the two halves, split down the middle so each sits on its own side of a fold */
+  .panes{position:fixed; top:calc(env(safe-area-inset-top) + 50px); left:0; right:0; bottom:0; display:flex}
+  .pane{flex:1 1 50%; min-width:0; position:relative; display:flex; flex-direction:column}
+  .pane.left{border-right:1px solid #1c1c1e}
+  iframe{flex:1; width:100%; border:0; display:block; background:#000}
+  /* which view the left half shows */
+  .lsw{display:flex; gap:2px; background:#1c1c1f; border-radius:9px; padding:3px;
+    width:max-content; margin:6px 20px 0}
+  .lsw button{font:inherit; font-size:13px; font-weight:700; color:#7d7a73; background:none; border:0;
+    border-radius:7px; padding:6px 14px; cursor:pointer}
+  .lsw button.on{background:#2c2c31; color:#fff}
+
+  /* the gear menu, used while the Prompter half is pairing (its Controls
+     take over once it's paired); same as the Status and Checklist menu */
+  .menu{position:fixed; top:calc(env(safe-area-inset-top) + 46px); right:16px; z-index:60;
+    width:min(280px,82vw); background:#2a2a2e; border:1px solid #3d3d44; border-radius:14px;
+    padding:8px; display:none; box-shadow:0 12px 34px rgba(0,0,0,.55)}
+  .menu.on{display:block}
+  .mi{display:flex; align-items:center; justify-content:space-between; gap:10px; width:100%;
+    font:inherit; font-size:14px; font-weight:600; color:#e6e3dd; background:none; border:0;
+    border-radius:9px; padding:11px 12px; cursor:pointer; text-align:left; text-decoration:none}
+  .mi:active{background:#36363c}
+  .mnote{margin:8px 8px 4px; padding-top:10px; border-top:1px solid #3d3d44;
+    font-size:11.5px; line-height:1.5; color:#8e8a82}
+  .mnote b{color:#c9c5bd}
+  .qr{display:flex; flex-direction:column; align-items:center; text-align:center;
+    padding:14px 10px 12px; margin-bottom:6px; border-bottom:1px solid #3d3d44}
+  .qrcard{width:176px; height:176px; background:#fff; border-radius:12px; padding:9px}
+  .qrcard img{display:block; width:100%; height:100%; image-rendering:pixelated}
+  .qrh{font-size:14px; font-weight:700; color:#eceae6; margin:13px 0 3px}
+  .qrs{font-size:12px; color:#8e8a82; line-height:1.45}
+  .addr{margin-top:9px; font:11.5px ui-monospace,"SF Mono",Menlo,monospace; color:#c9c5bd;
+    background:#1c1c1f; border-radius:6px; padding:4px 8px; -webkit-user-select:text; user-select:text}
+</style>
+</head>
+<body>
+<div class="modes" role="tablist" aria-label="View">
+  <a class="mode" id="mode-status" href="#" aria-label="Status"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h3l2.5 7 5-14 2.5 7h5"/></svg><span class="name">Status</span></a>
+  <a class="mode" id="mode-outline" href="#" aria-label="Checklist"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M3.5 6l1 1 1.6-1.8M3.5 12l1 1 1.6-1.8M3.5 18l1 1 1.6-1.8"/></svg><span class="name">Checklist</span></a>
+  <a class="mode" id="mode-prompter" href="#" aria-label="Prompter"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 11h16M4 16h10"/></svg><span class="name">Prompter</span></a>
+  <a class="mode on" id="mode-both" href="#" aria-label="Both, side by side" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M12 5v14"/></svg><span class="name">Both</span></a>
+</div>
+<button class="gear" id="gear" aria-label="Companion settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 3v2.5M12 18.5V21M4.2 7.2l1.8 1M18 15.8l1.8 1M3 12h2.5M18.5 12H21M4.2 16.8l1.8-1M18 8.2l1.8-1"/></svg></button>
+<div class="menu" id="menu">
+  <div class="qr">
+    <div class="qrcard"><img id="qrimg" alt="Companion QR code"></div>
+    <div class="qrh">Scan with your iPad or iPhone camera</div>
+    <div class="qrs">Same Wi-Fi as this Mac.</div>
+    <div class="addr">__HOST__</div>
+  </div>
+  <button class="mi" id="copylink" type="button">Copy companion link</button>
+  <a class="mi" id="showintro" href="#">Show the intro</a>
+  <p class="mnote"><b>Never leaves your devices.</b> Your Mac stays in charge of the take.</p>
+</div>
+
+<div class="panes">
+  <div class="pane left">
+    <div class="lsw" role="tablist" aria-label="Left side">
+      <button type="button" data-left="status">Status</button>
+      <button type="button" data-left="checklist">Checklist</button>
+    </div>
+    <iframe id="leftframe" title="Status or Checklist" allow="screen-wake-lock; clipboard-write"></iframe>
+  </div>
+  <div class="pane">
+    <iframe id="rightframe" title="Prompter" allow="screen-wake-lock; clipboard-write"></iframe>
+  </div>
+</div>
+
+<script>
+(function(){
+'use strict';
+var q = new URLSearchParams(location.search);
+var k = q.get('k') || '', K = encodeURIComponent(k);
+function store(key, v){ try{ if(v) localStorage.setItem(key, v); return localStorage.getItem(key); }catch(e){ return null; } }
+// the write token the Prompter half earned (or will earn) by pairing; read
+// fresh each time, since pairing happens inside the frame
+function prompterURL(){
+  var W = ''; try { W = sessionStorage.getItem('companionW') || ''; } catch(e){}
+  return '/prompter?k=' + K + (W ? '&w=' + encodeURIComponent(W) : '');
+}
+
+/* the left half: what the URL asked for, else the last pick, else Checklist */
+var left = q.get('left') || store('companionLeft');
+if (left !== 'status') left = 'checklist';
+var leftframe = document.getElementById('leftframe');
+function showLeft(v){
+  left = v; store('companionLeft', v);
+  leftframe.src = (v === 'status' ? '/?k=' : '/checklist?k=') + K;
+  [].forEach.call(document.querySelectorAll('[data-left]'), function(b){
+    b.classList.toggle('on', b.dataset.left === v);
+  });
+}
+[].forEach.call(document.querySelectorAll('[data-left]'), function(b){
+  b.addEventListener('click', function(){ if (b.dataset.left !== left) showLeft(b.dataset.left); });
+});
+showLeft(left);
+var rightframe = document.getElementById('rightframe');
+rightframe.src = prompterURL();
+
+/* one view full screen: it sticks on a wide screen until Both is picked again */
+document.getElementById('mode-status').href = '/?k=' + K;
+document.getElementById('mode-outline').href = '/checklist?k=' + K;
+document.getElementById('mode-prompter').addEventListener('click', function(){ this.href = prompterURL(); });
+['mode-status','mode-outline','mode-prompter'].forEach(function(id){
+  document.getElementById(id).addEventListener('click', function(){ store('companionWide', 'single'); });
+});
+document.getElementById('mode-both').addEventListener('click', function(e){ e.preventDefault(); });
+document.getElementById('showintro').href = '/intro?k=' + K;
+
+/* narrow again (folded, turned upright, window shrunk): back to the Prompter alone */
+var wide = matchMedia('(min-width:760px) and (min-height:560px) and (min-aspect-ratio:9/10)');
+// resize too: not every browser fires the query's change event on a fold
+var going = false;
+function check(){ if (!going && !wide.matches){ going = true; location.replace(prompterURL()); } }
+check(); wide.addEventListener('change', check); addEventListener('resize', check);
+
+/* The gear: once the Prompter half is paired it opens that half's Controls
+   (text size, mirror, the QR code...); until then, the small menu. */
+var gear = document.getElementById('gear'), menu = document.getElementById('menu');
+gear.addEventListener('click', function(e){
+  e.stopPropagation();
+  var w = null; try { w = rightframe.contentWindow; } catch(err){}
+  if (w && typeof w.companionOpenControls === 'function'){ menu.classList.remove('on'); w.companionOpenControls(); return; }
+  if (!menu.classList.contains('on')) document.getElementById('qrimg').src = '/qr.png?k=' + K + '&t=' + Date.now();
+  menu.classList.toggle('on');
+});
+document.addEventListener('click', function(e){ if (!menu.contains(e.target) && !gear.contains(e.target)) menu.classList.remove('on'); });
+
+/* Copy companion link: the LAN link the server injects, so another device can open it */
+var SHARE = "__SHARE__";
+var btn = document.getElementById('copylink');
+function flash(t){ btn.textContent = t; setTimeout(function(){ btn.textContent = 'Copy companion link'; }, 1600); }
+function legacy(url){
+  try{ var ta=document.createElement('textarea'); ta.value=url; ta.style.position='fixed'; ta.style.opacity='0';
+    document.body.appendChild(ta); ta.select(); var ok=document.execCommand('copy'); document.body.removeChild(ta);
+    if(ok){ flash('Copied'); return; } }catch(e){}
+  window.prompt('Copy this companion link:', url);
+}
+btn.addEventListener('click', function(){
+  var url = SHARE || location.href;
+  if (navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(url).then(function(){ flash('Copied'); }).catch(function(){ legacy(url); });
+  } else legacy(url);
+});
+})();
+</script>
+</body>
+</html>
