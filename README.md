@@ -13,7 +13,7 @@ Tellie is a voice-controlled teleprompter for macOS that follows your speech, ch
 ### Option A — clone and install (recommended)
 
 ```bash
-git clone https://github.com/pathwayresearch16-hub/tellie-patched.git
+git clone https://github.com/itsahmedhere04/tellie-patched.git
 cd tellie-patched
 ./scripts/install.sh
 ```
